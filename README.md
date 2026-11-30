@@ -7,8 +7,8 @@
 | [`my-layout`](#my-layout) | layout | 以內建 `main` 為底，加上 Claude Sessions 側欄區塊與 Work Items / PRs 面板 |
 | [`ado`](#ado) | mod（自建） | Azure DevOps 的 Work Items 與 Pull Requests 兩個面板，含 Claude Go |
 | [`claude-sessions`](#claude-sessions) | mod（自建） | 目前專案的 Claude Code sessions，點一下切過去或 resume |
-| [`file-actions`](#file-actions) | mod（自建） | Files 面板的右鍵選單（在檔案總管中顯示） |
-| [`my-files`](#my-files) | mod（clone 自 `files` 0.1.18） | 內建 Files 面板加上右鍵開啟 `file-actions` |
+| [`file-actions`](#file-actions) | mod（自建） | Files 面板的右鍵選單（在檔案總管中顯示、以 VS Code 開啟） |
+| [`my-files`](#my-files) | mod（clone 自 `files` 0.1.18） | 內建 Files 面板加上檔案類型圖示、git 狀態顏色、右鍵選單、Markdown 渲染預覽與編輯存檔 |
 | [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs 面板按鈕 |
 | `settings.json` | 設定 | 字型 Source Code Pro、深色、關閉 telemetry |
 
@@ -94,9 +94,13 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 ## file-actions
 
-`my-files` 在檔案或資料夾上按右鍵時開啟的 popup 選單。目前只有一個動作：檔案總管中顯示（檔案會被選取）或開啟（資料夾）。↑/↓ 選擇，Enter 執行，Esc 關閉。新增動作：在 `actions.js` 的 `ACTIONS` 加一筆（`id`、`label(target)`、`available(target)`、`run(target)`）。
+`my-files` 在檔案或資料夾上按右鍵時開啟的 popup 選單。↑/↓ 選擇，Enter 執行，Esc 關閉。
+- **在檔案總管中顯示 / 開啟**：檔案會被選取；資料夾直接開啟（`explorer.exe`）。
+- **以 VS Code 開啟**：檔案或資料夾交給 VS Code（已開啟時送進現有視窗）。
 
-**相依**：`my-files`（唯一的開啟者）；動作本身只在 Windows、本機 space 出現（執行 `explorer.exe`）。
+新增動作：在 `actions.js` 的 `ACTIONS` 加一筆（`id`、`label(target)`、`available(target)`、`run(target)`），並調整 `my-files` `openActions()` 的 popup 高度（每列 31px）。
+
+**相依**：`my-files`（唯一的開啟者）；兩個動作都只在 Windows、本機 space 出現。VS Code 需已安裝：以 `powershell` 找 PATH 上的 `code.cmd`，再退而找 `%LOCALAPPDATA%\Programs\Microsoft VS Code`、`%ProgramFiles%\Microsoft VS Code`，以 `Start-Process` 啟動其中的 `Code.exe`。
 
 ## my-files
 
@@ -104,8 +108,32 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 - import `openOverlay`；新增 `absolutePath()`（列的路徑轉成平台格式的絕對路徑）與 `openActions()`。
 - 每一列加 `.on_mouse_down("right", ...)` 開啟 `file-actions`（傳入 `{ target: { path, dir, on } }`）。
 - 圖示路徑改為 `mods/my-files/...`。
+- 檔案預覽移到 `preview.js`（`FilePreview`），規則在 `edit.js`（純函式，有單元測試）：
+  - `.md`、`.markdown`、`.mdx` 預設顯示渲染結果（`TextView.markdown`），標題列的 **原始碼** / **預覽** 按鈕切換；渲染內容即時反映編輯中的文字。
+  - 本機檔案可直接編輯，有變更時標題列出現 **儲存**，或在編輯器內按 Ctrl+S。存檔保留原檔的換行（CRLF / LF）。
+  - 存檔時檔案已在外部被改過：出現「檔案已在外部變更」列，可 **重新載入**（放棄自己的修改）或 **覆寫**。
+  - 有未儲存變更時點其他檔案或 ←：先詢問（**放棄變更** / **取消**）。焦點移到其他資料夾時，未儲存的內容保留在記憶體，回到該資料夾時還原（Herdr 重新載入 mod 或重啟後就不在）；若檔案期間被刪除，仍顯示未儲存內容，儲存會重新建立檔案。
+  - 混用 CRLF / LF 的檔案開啟時不算變更；編輯後儲存會統一成 CRLF。
+  - 唯讀：遠端 space 的檔案（`writeTextFile` 只能寫本機）、超過 400,000 字元的檔案（只顯示前段）。
+- 標題列右側的「全部折疊」按鈕（`collapse.svg`，有展開的資料夾時才出現）：一次收起所有資料夾。
+- 檔案類型圖示（`icons.js`、`icons/`）：依完整檔名、再依副檔名（由長到短，`d.ts` 先於 `ts`）挑 Material Icon Theme 的圖示，資料夾依名稱（`src`、`tests`、`.github` …，展開時用 open 版本）。圖示是精選子集（約 180 個 SVG），沒收錄的類型用通用的 file / folder 圖示。增減類型：改 `scripts/icons.mjs` 的 `KEEP`，執行 `node scripts/icons.mjs <herdr-powertools>/packages/file-explorer/mods/file-explorer/icons` 重新產生。
+- Git 狀態（`git-marks.js`，純函式，有單元測試）：在 git repo 內時，以 `git status --porcelain=v1 -z --no-renames --untracked-files=all --ignored=matching` 判斷每一列：
 
-**相依**：`file-actions`；由 `my-layout` 的 `panel-body` 使用。
+  | 狀態 | 顯示 |
+  |---|---|
+  | 已追蹤、無變更 | 一般文字顏色 |
+  | 已修改 | 黃色檔名 + `M` |
+  | 新增（已 stage） | 綠色檔名 + `A` |
+  | 未追蹤 | 綠色檔名 + `U` |
+  | 已刪除（staged，仍在清單時） | 紅色檔名 + `D` |
+  | 衝突 | 紅色檔名 + `!` |
+  | 被 ignore | 淡色檔名、圖示半透明；被 ignore 的資料夾底下全部淡色 |
+  | 資料夾內有變更 | 資料夾名稱用其中最需要注意的狀態顏色（衝突 > 修改 > 刪除 > 新增 > 未追蹤）+ `●` |
+
+  - 列與 git 路徑的對應以 `git rev-parse --show-toplevel --show-prefix` 為準，不受 pane 資料夾的寫法（反斜線、大小寫、junction、8.3 短檔名）影響。
+  - 掃描結果以自己的 key（`my-files.repoStatus.v1`）快取，不與內建 Changes 面板共用（共用的話 Changes 會把 ignore 的檔案當成變更）。
+
+**相依**：`file-actions`；由 `my-layout` 的 `panel-body` 使用。**它會做的事**：讀取並（按儲存時）寫入焦點資料夾下的檔案；在資料夾內執行 `git rev-parse`、`git status`（唯讀，不寫 `.git`）。
 
 ## my-tabs
 
@@ -119,7 +147,7 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 ## 測試
 
 ```powershell
-node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model 與 config 單元測試
+node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model / config 與 my-files 預覽規則的單元測試
 node --import ./tests/loader.mjs tests/ado-live.mjs <repo 路徑> [id]   # 對真實 ADO 專案唯讀實測
 herdr-app check herdr-app/mods/<name>                               # 載入檢查（Git Bash；PowerShell 見 scripts/common.ps1）
 ```
@@ -127,5 +155,6 @@ herdr-app check herdr-app/mods/<name>                               # 載入檢�
 ## 授權
 
 - `my-files`、`my-tabs` 與 `my-layout` 修改自 [Herdr](https://github.com/herdrdev/herdr) 內建的 `files`、`tabs` mod 與 `main` layout；`claude-sessions`、`ado`、`file-actions` 中有少量輔助程式碼改寫自 Herdr 內建 mod。Herdr 以 Apache License 2.0 授權，全文見 [`licenses/herdr-Apache-2.0.txt`](licenses/herdr-Apache-2.0.txt)；修改處列於上方各節與各 `main.js` 開頭。
-- `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`folder.svg` 為 Lucide 圖示（ISC，其中兩個衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
+- `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`collapse.svg`（`chevrons-down-up`）為 Lucide 圖示（ISC；兩個 chevron 衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
+- `my-files/icons/` 為 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.40.0 的部分圖示（MIT，授權在 `icons/LICENSE`）；`my-files/icons.js` 改寫自 [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) 的 file-explorer（Apache License 2.0）。
 - 其餘內容為本 repo 作者自行撰寫，目前未附授權條款（公開 repo 未附授權即保留所有權利）。

@@ -4,9 +4,17 @@
 
 `herdr-app/mods/my-files`, `herdr-app/mods/my-tabs` and `herdr-app/layouts/my-layout.json` are modified copies of Herdr's shipped `files` mod, `tabs` mod and `main` layout (Herdr 0.1.18, https://github.com/herdrdev/herdr). A few helper snippets in `herdr-app/mods/claude-sessions/main.js` (`find`, `narrow`, `clean`, `duration`), `herdr-app/mods/ado/location.js` and `herdr-app/mods/file-actions/main.js` (key handling) are adapted from Herdr's shipped `agents`, `files` and `menu` mods. Herdr is licensed under the Apache License 2.0: see [herdr-Apache-2.0.txt](herdr-Apache-2.0.txt). The changes are listed in README.md and at the top of each modified `main.js`. The upstream repository had no NOTICE file when checked (2026-11-30).
 
+## herdr-powertools
+
+`herdr-app/mods/my-files/icons.js` is adapted from `packages/file-explorer/mods/file-explorer/icons.js` of herdr-powertools (https://github.com/stefanoginella/herdr-powertools, commit cee06bd, Copyright 2026 Stefano Ginella), and `scripts/icons.mjs` builds the icon subset from that package's bundled icons. herdr-powertools is licensed under the Apache License 2.0 (the same text as [herdr-Apache-2.0.txt](herdr-Apache-2.0.txt)). Changes: the asset path is `mods/my-files/icons/`, and the table is a generated subset.
+
+## Material Icon Theme
+
+`herdr-app/mods/my-files/icons/*.svg` are unmodified copies of a subset of Material Icon Theme's icons (https://github.com/material-extensions/vscode-material-icon-theme, version 5.40.0), and `herdr-app/mods/my-files/icons/map.js` is generated from its manifest by `scripts/icons.mjs`. Material Icon Theme is licensed under the MIT License; its license is in `herdr-app/mods/my-files/icons/LICENSE`.
+
 ## Lucide / Feather icons
 
-`herdr-app/mods/my-files/chevron-down.svg`, `chevron-right.svg` and `folder.svg` are Lucide icons, copied with Herdr's `files` mod (`chevron-down` and `chevron-right` are derived from Feather). `herdr-app/mods/ado/board.svg` and `pull-request.svg` are drawn in Lucide's style; they are listed here as well in case they count as derived works.
+`herdr-app/mods/my-files/collapse.svg` is Lucide's `chevrons-down-up`. `herdr-app/mods/my-files/chevron-down.svg` and `chevron-right.svg` are Lucide icons, copied with Herdr's `files` mod (`chevron-down` and `chevron-right` are derived from Feather). `herdr-app/mods/ado/board.svg` and `pull-request.svg` are drawn in Lucide's style; they are listed here as well in case they count as derived works.
 https://github.com/lucide-icons/lucide
 
 ```

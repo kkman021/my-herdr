@@ -9,8 +9,10 @@ $Script:ManifestName = '.my-herdr-deployed.json'
 # (AGENTS.md: jsconfig.json and *.d.ts are generated; hidden files and node_modules are not reloaded.)
 function Test-Generated([string]$Relative) {
     $name = Split-Path $Relative -Leaf
-    return $name -eq 'jsconfig.json' -or $name -like '*.d.ts' -or $name.StartsWith('.') -or
-        ($Relative.Replace('\', '/') -split '/') -contains 'node_modules'
+    $parts = $Relative.Replace('\', '/') -split '/'
+    # A hidden folder anywhere in the path (a tool's state such as .omc/) is left out too, not only hidden files.
+    return $name -eq 'jsconfig.json' -or $name -like '*.d.ts' -or
+        @($parts | Where-Object { $_.StartsWith('.') }).Count -gt 0 -or $parts -contains 'node_modules'
 }
 
 function Get-HerdrHome([string]$Given) {

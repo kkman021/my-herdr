@@ -25,7 +25,61 @@
 - Backup taken before these changes: `~/.config/herdr-app-backups/20261128-102904/`.
 - When Herdr updates `files`, re-apply the changes in `my-files/main.js`: the `openOverlay`
   import, `absolutePath()`, `openActions()`, the row's `.on_mouse_down("right", ...)`, the
-  `mods/my-files/` asset paths, and the two-line Apache-2.0 modification notice at the top.
+  `mods/my-files/` asset paths, the preview changes below, and the Apache-2.0 modification
+  notice at the top.
+
+## Files panel: VS Code, Markdown preview, editing (2026-11-30)
+
+- `file-actions/vscode.js` adds "以 VS Code 開啟" (local Windows only, files and folders).
+  `exec("code")` cannot work: `code` on PATH is `bin\code.cmd` and exec only looks up `.exe` for
+  a bare name. It finds `Code.exe` one folder above `code.cmd` (PowerShell `Get-Command`, then
+  `%LOCALAPPDATA%\Programs\Microsoft VS Code`, `%ProgramFiles%\Microsoft VS Code`) and starts it
+  detached with `Start-Process`, all in one `powershell` call with the path as the script's
+  argument: with no VS Code running, `Code.exe` itself never exits and a direct `exec` would hang
+  until its timeout. Inside `-Command` use `[char]34`, not a literal `"` (Windows PowerShell's
+  command-line parsing takes it). The popup height in `my-files` `openActions()` is 73 for two rows
+  (31 px a row + 11); change it with the number of actions.
+- `my-files` preview: the old inline `show()` (readonly `EditorState`) is now `preview.js`
+  `FilePreview`; `edit.js` holds the pure rules (tested in `tests/my-files-edit.test.mjs`).
+  In `main.js`: `show(path, cx, draft)` makes a `FilePreview`, `leave()` / `leaveBar()` ask before
+  dropping unsaved edits (row click and ←), `refresh()` keeps `preview.keep()` (unsaved text +
+  base) in `saved` per folder and restores it, `render()` has the Ctrl+S `on_key_down`
+  (`keystroke` "ctrl-s" or "cmd-s"), the header gets `preview.controls()`, then
+  `preview.conflictBar()`, `leaveBar()` and `preview.body()`.
+- Markdown (`md`, `markdown`, `mdx`) opens rendered (`TextView.markdown` of the editor's current
+  value), toggled with 原始碼 / 預覽. Save is `writeTextFile(path, text, base)`; on refusal it
+  re-reads: changed on disk → 重新載入 / 覆寫 (overwrite passes the disk text as `expected`).
+  The file's line ending (CRLF if it had any) is re-applied on save, since the editor may hand
+  back LF only; dirty compares with line endings ignored, so a mixed-ending file is not dirty on
+  open (saving an edit makes it all CRLF). Read-only: remote spaces (`writeTextFile` is this
+  computer only) and files over 400,000 characters (shown cut); 重新載入 recomputes this, and
+  `save()` refuses a cut file as a backstop.
+- Drafts: `FilePreview.unsaved` is dirty edits or a draft not yet shown; `keep()` hands either
+  back. A draft whose file is gone opens with `base = null` (Save recreates the file, `expected`
+  null); one whose file became binary or too large is kept, not shown.
+- Ctrl+S is handled in the panel's `on_key_down`, not `keys.json` (not tracked in this repo).
+
+## Files panel: file type icons, git status (2026-11-30)
+
+- `my-files/icons.js` + `icons/` (Material Icon Theme subset, MIT; `icons.js` adapted from
+  herdr-powertools file-explorer, Apache-2.0). `icons/` is generated: edit `KEEP` in
+  `scripts/icons.mjs` and rerun it against herdr-powertools'
+  `packages/file-explorer/mods/file-explorer/icons`; never hand-edit `icons/map.js`. Rows draw
+  `image(icon)` (full color), not `svg()` (tinted). `file.svg` / `folder.svg` were removed.
+- Git: `repoStatus()` now runs with `--ignored=matching` under its own cache key
+  `my-files.repoStatus.v1`. The shipped `files` and `changes` share `herdr.repoStatus.v2`; reusing
+  it would put ignored files into the Changes panel. `git-marks.js` parses the output
+  (`parseStatus`, `rowState`); rows are matched via `git rev-parse --show-toplevel --show-prefix`
+  (`this.gitBase`), not the pane's folder text: git writes long names and "/" where the pane can
+  have backslashes, other case or an 8.3 name (tests hit `MING~1.YAN`). Windows paths compare
+  lower-cased (`norm(path, windows)`).
+- Colors: modified ansi3, added/untracked ansi2, deleted/conflict ansi1, ignored `t.dim` + icon
+  opacity 0.45 (inherited below an ignored folder; the shown folder itself inside an ignored one
+  is checked in `rowSettings()`). Folders take their most pressing child's color and a `●`.
+- When Herdr updates `files`, re-apply these too: the scan key and `--ignored=matching`, the
+  `--show-prefix` / `gitBase` block in `refresh()`, `rows(…, s)` / `rowSettings()`, and the
+  header's collapse-all button (`files-collapse`, `collapseAll()`, `collapse.svg`, Lucide
+  `chevrons-down-up`; shown only in the tree with a folder open).
 
 ## Azure DevOps panels (2026-11-28)
 

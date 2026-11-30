@@ -1,15 +1,16 @@
 # my-herdr
 
-個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、五個 mod 與設定。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
+個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、六個 mod 與設定。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
 
 | 項目 | 類型 | 一句話 |
 |---|---|---|
 | [`my-layout`](#my-layout) | layout | 以內建 `main` 為底，加上 Claude Sessions 側欄區塊與 Work Items / PRs 面板 |
+| [`blueprint`](#blueprint) | mod（第三方，測試中） | 把 agent 正在做的程式畫成 Mermaid 流程圖，可點方塊請 agent 修改 |
 | [`ado`](#ado) | mod（自建） | Azure DevOps 的 Work Items 與 Pull Requests 兩個面板，含 Claude Go |
 | [`claude-sessions`](#claude-sessions) | mod（自建） | 目前專案的 Claude Code sessions，點一下切過去或 resume |
 | [`file-actions`](#file-actions) | mod（自建） | Files 面板的右鍵選單（在檔案總管中顯示、以 VS Code 開啟） |
 | [`my-files`](#my-files) | mod（clone 自 `files` 0.1.18） | 內建 Files 面板加上檔案類型圖示、git 狀態顏色、右鍵選單、Markdown 渲染預覽與編輯存檔 |
-| [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs 面板按鈕 |
+| [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs、Blueprint 面板按鈕 |
 | `settings.json` | 設定 | 字型 Source Code Pro、深色、關閉 telemetry |
 
 ## 安裝
@@ -47,10 +48,10 @@ herdr-app do layout.switch --name my-layout
 
 - 左側欄 `sidebar-lists`：`spaces` → `agents` → `claude-sessions`（固定 136px）。
 - 上方 tab 列：`my-tabs`（取代內建 `tabs`）。
-- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）。
+- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）、`blueprint`（`blueprint`，`{"panel":true}`）。
 - 其餘區塊（`workspace-chrome`、`pane`、`workspace-status` 等）沿用內建 mod。
 
-**相依**：本 repo 的 `my-tabs`、`my-files`、`file-actions`、`ado`、`claude-sessions`，以及 Herdr 內建的 `workspace-chrome`、`spaces`、`agents`、`pane`、`changes`、`workspace-status`。
+**相依**：本 repo 的 `my-tabs`、`my-files`、`file-actions`、`ado`、`blueprint`、`claude-sessions`，以及 Herdr 內建的 `workspace-chrome`、`spaces`、`agents`、`pane`、`changes`、`workspace-status`。
 
 ## ado
 
@@ -81,6 +82,19 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 - 面板要出現：`my-layout` 的兩個 `panel-body` 區塊與 `my-tabs` 的兩個按鈕（`mod.json` 是 `"place": "none"`，單獨安裝不會自動出現）。
 - Claude Go：`claude` 在 PATH 上，且 Claude Code 已安裝 [ado-tasks-for-claude-code](https://github.com/kkman021/ado-tasks-for-claude-code) plugin（提供 `claude-go`、`claude-go-pr` skill 與 ADO MCP 工具）。
 - PRs 面板的審查結論：PR 所在 repo 要有 Claude Code Review pipeline 寫入 PR status 與 threads。
+
+## blueprint
+
+[herdr-blueprint-app](https://github.com/chappse6/herdr-blueprint-app) 的 `mods/blueprint`（MIT，0.3.6，commit `d975710`），原封不動複製；上游標示 Windows 尚未測試，目前在 `feature/blueprint` 分支試用。
+
+- 開啟：tab 列的 **Blueprint** 按鈕（右側面板，跟著目前的 tab），或在 Git Bash 執行 `herdr-app do pane.split --direction right --mod blueprint` 開成 pane。
+- 第一次：面板列出 tab 內的 agent，點一個，Blueprint 以 `hc send` 把繪圖指示打進該 agent 的 terminal；agent 把 `.mmd` 存進 Blueprint 的資料夾後就會顯示。
+- 方塊：點一下亮起上下游；`E` 寫修改需求送給 agent；`+` 要求新的圖。agent 標 `active` / `current` 的方塊顯示黃色，`done` 打勾。
+- 不要用上游的 `blueprint.add-button` / `remove-button`（會換成以 `main` 為底的 `main-blueprint` layout，離開 `my-layout`），也不要用面板上的 **Update** 按鈕（會請 agent 直接覆寫線上檔案）；更新方式見 `herdr-app/AGENTS.local.md`。`herdr-app do blueprint.update-check-off` 可關掉更新檢查。
+
+**它會做的事**：`hc send` 把 prompt 打進 agent terminal；讀寫並監看 `~/.config/herdr-app/data/blueprint/projects/<名稱>-<hash>/`（`*.mmd`、`topic.txt`、`project.json`），未 pin 的圖 7 天後刪除；執行 `git rev-parse`；讀 `~/.claude/settings.json` 的 `language`；每天向 raw.githubusercontent.com GET 一次上游 `mod.json` 比對版本。PNG 匯出只支援 macOS。圖與 shared state 不在 repo 內，移除 mod 後仍留在 Herdr home。
+
+**相依**：`my-layout` 的 `panel-body` 區塊與 `my-tabs` 的按鈕（`mod.json` 是 `"place": "none"`）；tab 內要有 Herdr 認得的 coding agent（Claude Code、Codex 等），且 agent 會照指示寫檔（每次畫圖會用掉 agent 的 token）。
 
 ## claude-sessions
 
@@ -138,11 +152,11 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 ## my-tabs
 
 內建 `tabs` 0.1.18 的 clone，改動：
-- 在 Files / Changes 後加上 **Work Items**、**PRs** 兩個面板按鈕（`layout.select` `panel-body` 對應區塊 + `layout.show panel`；再按一次收起）。
-- 把 `ado-work-items`、`ado-pull-requests` 加入 `enabled`，讓各 space 的面板記憶能還原它們。
+- 在 Files / Changes 後加上 **Work Items**、**PRs**、**Blueprint** 三個面板按鈕（`layout.select` `panel-body` 對應區塊 + `layout.show panel`；再按一次收起）。
+- 把 `ado-work-items`、`ado-pull-requests`、`blueprint` 加入 `enabled`，讓各 space 的面板記憶能還原它們。
 - 視窗按鈕圖示路徑改為 `mods/my-tabs/...`。
 
-**相依**：`ado`（按鈕圖示 `mods/ado/board.svg`、`mods/ado/pull-request.svg`）與 `my-layout` 的 `panel`、`panel-body` 節點；Herdr 內建的 `menu`、`new-menu` mod 與 `mods/files/file.svg`、`mods/changes/changes.svg`、`mods/pane/close.svg` 圖示。
+**相依**：`ado`（按鈕圖示 `mods/ado/board.svg`、`mods/ado/pull-request.svg`）、`blueprint`（`mods/blueprint/icon.svg`）與 `my-layout` 的 `panel`、`panel-body` 節點；Herdr 內建的 `menu`、`new-menu` mod 與 `mods/files/file.svg`、`mods/changes/changes.svg`、`mods/pane/close.svg` 圖示。
 
 ## 測試
 
@@ -157,4 +171,5 @@ herdr-app check herdr-app/mods/<name>                               # 載入檢�
 - `my-files`、`my-tabs` 與 `my-layout` 修改自 [Herdr](https://github.com/herdrdev/herdr) 內建的 `files`、`tabs` mod 與 `main` layout；`claude-sessions`、`ado`、`file-actions` 中有少量輔助程式碼改寫自 Herdr 內建 mod。Herdr 以 Apache License 2.0 授權，全文見 [`licenses/herdr-Apache-2.0.txt`](licenses/herdr-Apache-2.0.txt)；修改處列於上方各節與各 `main.js` 開頭。
 - `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`collapse.svg`（`chevrons-down-up`）為 Lucide 圖示（ISC；兩個 chevron 衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
 - `my-files/icons/` 為 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.40.0 的部分圖示（MIT，授權在 `icons/LICENSE`）；`my-files/icons.js` 改寫自 [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) 的 file-explorer（Apache License 2.0）。
+- `blueprint` 為 [herdr-blueprint-app](https://github.com/chappse6/herdr-blueprint-app) 的未修改副本（MIT，Copyright (c) 2026 chappse6，授權在 `herdr-app/mods/blueprint/LICENSE`）。
 - 其餘內容為本 repo 作者自行撰寫，目前未附授權條款（公開 repo 未附授權即保留所有權利）。

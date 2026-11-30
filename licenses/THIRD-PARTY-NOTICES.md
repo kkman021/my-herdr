@@ -8,6 +8,10 @@
 
 `herdr-app/mods/my-files/icons.js` is adapted from `packages/file-explorer/mods/file-explorer/icons.js` of herdr-powertools (https://github.com/stefanoginella/herdr-powertools, commit cee06bd, Copyright 2026 Stefano Ginella), and `scripts/icons.mjs` builds the icon subset from that package's bundled icons. herdr-powertools is licensed under the Apache License 2.0 (the same text as [herdr-Apache-2.0.txt](herdr-Apache-2.0.txt)). Changes: the asset path is `mods/my-files/icons/`, and the table is a generated subset.
 
+## herdr-blueprint-app
+
+`herdr-app/mods/blueprint/` is an unmodified copy of `mods/blueprint/` of herdr-blueprint-app (https://github.com/chappse6/herdr-blueprint-app, version 0.3.6, commit d975710, Copyright (c) 2026 chappse6). It is licensed under the MIT License; its license is in `herdr-app/mods/blueprint/LICENSE`.
+
 ## Material Icon Theme
 
 `herdr-app/mods/my-files/icons/*.svg` are unmodified copies of a subset of Material Icon Theme's icons (https://github.com/material-extensions/vscode-material-icon-theme, version 5.40.0), and `herdr-app/mods/my-files/icons/map.js` is generated from its manifest by `scripts/icons.mjs`. Material Icon Theme is licensed under the MIT License; its license is in `herdr-app/mods/my-files/icons/LICENSE`.

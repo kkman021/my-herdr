@@ -167,6 +167,14 @@
                         "mod": "ado",
                         "props": { "view": "pull-requests" }
                       }
+                    },
+                    {
+                      "id": "blueprint",
+                      "type": "block",
+                      "content": {
+                        "mod": "blueprint",
+                        "props": { "panel": true }
+                      }
                     }
                   ],
                   "active": "files"

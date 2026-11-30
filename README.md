@@ -1,0 +1,131 @@
+# my-herdr
+
+個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、五個 mod 與設定。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
+
+| 項目 | 類型 | 一句話 |
+|---|---|---|
+| [`my-layout`](#my-layout) | layout | 以內建 `main` 為底，加上 Claude Sessions 側欄區塊與 Work Items / PRs 面板 |
+| [`ado`](#ado) | mod（自建） | Azure DevOps 的 Work Items 與 Pull Requests 兩個面板，含 Claude Go |
+| [`claude-sessions`](#claude-sessions) | mod（自建） | 目前專案的 Claude Code sessions，點一下切過去或 resume |
+| [`file-actions`](#file-actions) | mod（自建） | Files 面板的右鍵選單（在檔案總管中顯示） |
+| [`my-files`](#my-files) | mod（clone 自 `files` 0.1.18） | 內建 Files 面板加上右鍵開啟 `file-actions` |
+| [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs 面板按鈕 |
+| `settings.json` | 設定 | 字型 Source Code Pro、深色、關閉 telemetry |
+
+## 安裝
+
+需求：Herdr 桌面版（已啟動過一次，`~/.config/herdr-app` 已存在）、PowerShell 7（`pwsh`）。執行測試另需 Node.js 22 以上。
+
+```powershell
+git clone https://github.com/kkman021/my-herdr.git
+cd my-herdr
+./scripts/deploy.ps1 -WhatIf     # 預覽
+./scripts/deploy.ps1             # 部署，並對每個 mod 跑 herdr-app check
+herdr-app do layout.switch --name my-layout
+```
+
+- `deploy.ps1` 只複製有差異的檔案，覆蓋或刪除前先備份到 `~/.config/herdr-app-backups/<時間>-deploy/`，不動 Herdr 內建與產生的檔案。
+- 在已經使用中的 Herdr 上第一次部署時，與 repo 不同的既有檔案會被擋下，避免覆蓋你的設定。確認要以 repo 為準就加 `-Force`（一樣會備份）；要保留線上的版本則先跑 `./scripts/pull.ps1`。
+- 只想要部分內容時，手動把對應的 `herdr-app/mods/<name>/` 複製到 `~/.config/herdr-app/mods/`，再依下面各節的「相依」補齊。
+- 換回原本的 layout：`herdr-app do layout.switch --name main`（`ctrl-shift-l` 是依序切換所有 layout，不是直接回到 main）。
+- `herdr-app` 是 GUI 程式：在 PowerShell 直接執行它的指令（`do`、`status`、`check` ...）不會等待也看不到輸出，請在 Git Bash 執行，或用 `scripts/common.ps1` 的 `Invoke-HerdrApp`。部署腳本內部已這樣處理。
+
+## 維護方式
+
+這個 repo 是唯一的編輯來源，Herdr home 只是部署目標。
+
+- 改 repo 的 `herdr-app/` → `./scripts/deploy.ps1`。
+- 在 Herdr 裡改了設定（設定畫面會寫 `settings.json`）或直接改了線上檔案 → `./scripts/pull.ps1` 拉回，`git diff` 檢查後 commit。
+- 新追蹤一個在 Herdr home 建立或 clone 的項目 → `./scripts/pull.ps1 -Add mods/<name>`、`-Add layouts/<name>.json` 或 `-Add keys.json`（改過快捷鍵時；目前的 `keys.json` 與 Herdr 預設相同，所以不追蹤，以免 Herdr 升級時不再更新預設快捷鍵）。Herdr 內建的 mod、layout 會被拒絕，要先 clone。
+- `pull.ps1` 只拉回「上次部署或拉回之後在線上被改過」的檔案；repo 裡尚未部署的修改不會被覆蓋。
+- Herdr 升級後，若內建 `files` 或 `tabs` 有變，比對新版後把 `my-files`、`my-tabs` 的改動重新套用（改動位置列在 `herdr-app/AGENTS.local.md`）。
+- 用 Claude Code 在本 repo 工作時，`CLAUDE.md` 與 project skill `herdr-extension`（`.claude/skills/herdr-extension/SKILL.md`）說明要先讀的 Herdr 文件、實作方式、測試與部署步驟。
+
+## my-layout
+
+以內建 `main` layout clone 而來（`layouts/my-layout.json`）。
+
+- 左側欄 `sidebar-lists`：`spaces` → `agents` → `claude-sessions`（固定 136px）。
+- 上方 tab 列：`my-tabs`（取代內建 `tabs`）。
+- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）。
+- 其餘區塊（`workspace-chrome`、`pane`、`workspace-status` 等）沿用內建 mod。
+
+**相依**：本 repo 的 `my-tabs`、`my-files`、`file-actions`、`ado`、`claude-sessions`，以及 Herdr 內建的 `workspace-chrome`、`spaces`、`agents`、`pane`、`changes`、`workspace-status`。
+
+## ado
+
+Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 層，停在磁碟根、UNC share 根或 `/`）找 `.claude/ado.json`，顯示該專案的內容。
+
+**Work Items**（`{"view":"work-items"}`）
+- 列出 work items 的父子樹（含未符合篩選但用來定位的上層項目，以淡色顯示）。
+- 篩選：Owner（Me / Everyone / 清單中的人）、Iteration、Include closed；篩選條件依專案保存。
+- 點一列看明細：Area、Iteration、Tags、父子關係、Description、Acceptance criteria、Repro steps、最近 20 則留言。`↗` 用瀏覽器開啟。
+- **Claude Go**：按一下，在目前 space 最後開一個新 tab（不切換畫面），於 repo 根目錄啟動 `claude`，第一則訊息為 `使用 ado-tasks:claude-go skill 處理 Azure DevOps <Type> #<id>「<title>」(<url>)`。
+
+**Pull Requests**（`{"view":"pull-requests"}`）
+- 依 repository 列出進行中的 PR，以及 Claude Code Review pipeline 的結論（PR status `ai-review/claude-code-review`）。
+- 明細：結論與嚴重度統計、審查是否過期（之後又有新推送）、關聯的 work items、審查摘要、每則 finding（點擊開啟該討論串）。
+- **Claude Go**：同上，新 tab 執行 `ado-tasks:claude-go-pr`，處理 `!<id>` 的審查 findings。
+
+**設定**：與 [ado-tasks-for-claude-code](https://github.com/kkman021/ado-tasks-for-claude-code) plugin 共用、各 repo 各自一份：
+- `.claude/ado.json`：`{ "projectUrl": "https://<org>.visualstudio.com/<Project>", "patEnv": "ADO_PAT_XXX" }`
+- `.claude/settings.local.json`：`{ "env": { "ADO_PAT_XXX": "<PAT>" } }`（需加入 `.gitignore`）
+- 沒有設定時，面板會顯示兩步驟的 Setup 表單，寫入上述兩個檔案（只限本機），並把 `.claude/settings.local.json` 加入 `.gitignore`；也可以在 Claude Code 用 plugin 的 `/ado-tasks` 設定。
+- PAT 權限：Work Items (Read)；PRs 面板另需 Code (Read)。
+
+**限制**：Claude Go 只在本機 space 驗證過；遠端機器上的 space 未測試。
+
+**它會做的事**：以 PAT 呼叫 Azure DevOps REST（唯讀）；PAT 只送給 `dev.azure.com`、`*.visualstudio.com`，其他 https 主機需按一次 Allow，http 一律拒絕；Setup 會寫入 repo 的 `.claude/` 與 `.gitignore`；Claude Go 以 `tab.new` 啟動 `claude`。
+
+**相依**：
+- 面板要出現：`my-layout` 的兩個 `panel-body` 區塊與 `my-tabs` 的兩個按鈕（`mod.json` 是 `"place": "none"`，單獨安裝不會自動出現）。
+- Claude Go：`claude` 在 PATH 上，且 Claude Code 已安裝 [ado-tasks-for-claude-code](https://github.com/kkman021/ado-tasks-for-claude-code) plugin（提供 `claude-go`、`claude-go-pr` skill 與 ADO MCP 工具）。
+- PRs 面板的審查結論：PR 所在 repo 要有 Claude Code Review pipeline 寫入 PR status 與 threads。
+
+## claude-sessions
+
+左側欄區塊，列出焦點 terminal 所屬專案最近 30 個 Claude Code sessions（新到舊），每列顯示標題（`custom-title` 或 `ai-title`，否則第一則使用者訊息）。
+
+- 點一下：若有 Claude agent 正在執行該 session（以終端標題比對）就切過去，否則開新 tab 執行 `claude --resume <id>`（資料夾為該 session 的 cwd）。
+- 專案資料夾：`hc get <焦點 terminal>` 的 `foreground.cwd`，否則同一筆結果的 terminal `cwd`，否則焦點 pane 的 cwd，否則 space 資料夾；再往上找有對應 `~/.claude/projects/<key>` 的最近一層。
+- 每 15 秒（視窗可見時）、焦點換 terminal 時、按 ↻ 時更新；遠端 space 不列出。
+
+**相依**：Windows + PowerShell 7（`scan.ps1` 讀取 `.jsonl`）、Claude Code（`~/.claude/projects`）、`claude` 在 PATH 上（resume 用）；Herdr 內建的 `mods/workspace-chrome/spinner.svg`，以及 layout 中 id 為 `sidebar` 的節點（側欄寬度判斷）。**它會做的事**：讀 `~/.claude/projects` 下的 session 檔、執行 `pwsh` 與 `hc get`。
+
+## file-actions
+
+`my-files` 在檔案或資料夾上按右鍵時開啟的 popup 選單。目前只有一個動作：檔案總管中顯示（檔案會被選取）或開啟（資料夾）。↑/↓ 選擇，Enter 執行，Esc 關閉。新增動作：在 `actions.js` 的 `ACTIONS` 加一筆（`id`、`label(target)`、`available(target)`、`run(target)`）。
+
+**相依**：`my-files`（唯一的開啟者）；動作本身只在 Windows、本機 space 出現（執行 `explorer.exe`）。
+
+## my-files
+
+內建 `files` 0.1.18 的 clone，改動：
+- import `openOverlay`；新增 `absolutePath()`（列的路徑轉成平台格式的絕對路徑）與 `openActions()`。
+- 每一列加 `.on_mouse_down("right", ...)` 開啟 `file-actions`（傳入 `{ target: { path, dir, on } }`）。
+- 圖示路徑改為 `mods/my-files/...`。
+
+**相依**：`file-actions`；由 `my-layout` 的 `panel-body` 使用。
+
+## my-tabs
+
+內建 `tabs` 0.1.18 的 clone，改動：
+- 在 Files / Changes 後加上 **Work Items**、**PRs** 兩個面板按鈕（`layout.select` `panel-body` 對應區塊 + `layout.show panel`；再按一次收起）。
+- 把 `ado-work-items`、`ado-pull-requests` 加入 `enabled`，讓各 space 的面板記憶能還原它們。
+- 視窗按鈕圖示路徑改為 `mods/my-tabs/...`。
+
+**相依**：`ado`（按鈕圖示 `mods/ado/board.svg`、`mods/ado/pull-request.svg`）與 `my-layout` 的 `panel`、`panel-body` 節點；Herdr 內建的 `menu`、`new-menu` mod 與 `mods/files/file.svg`、`mods/changes/changes.svg`、`mods/pane/close.svg` 圖示。
+
+## 測試
+
+```powershell
+node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model 與 config 單元測試
+node --import ./tests/loader.mjs tests/ado-live.mjs <repo 路徑> [id]   # 對真實 ADO 專案唯讀實測
+herdr-app check herdr-app/mods/<name>                               # 載入檢查（Git Bash；PowerShell 見 scripts/common.ps1）
+```
+
+## 授權
+
+- `my-files`、`my-tabs` 與 `my-layout` 修改自 [Herdr](https://github.com/herdrdev/herdr) 內建的 `files`、`tabs` mod 與 `main` layout；`claude-sessions`、`ado`、`file-actions` 中有少量輔助程式碼改寫自 Herdr 內建 mod。Herdr 以 Apache License 2.0 授權，全文見 [`licenses/herdr-Apache-2.0.txt`](licenses/herdr-Apache-2.0.txt)；修改處列於上方各節與各 `main.js` 開頭。
+- `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`folder.svg` 為 Lucide 圖示（ISC，其中兩個衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
+- 其餘內容為本 repo 作者自行撰寫，目前未附授權條款（公開 repo 未附授權即保留所有權利）。

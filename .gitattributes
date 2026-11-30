@@ -1,0 +1,2 @@
+# Keep bytes as they are: Herdr files mix CRLF and LF, and deploy.ps1 compares file hashes.
+* -text

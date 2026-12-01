@@ -1,5 +1,5 @@
 // Modified copy of Herdr's shipped `tabs` mod 0.1.18 (Apache License 2.0, see licenses/herdr-Apache-2.0.txt).
-// Changes: Work Items and PRs panel buttons (mods/ado) and the Blueprint panel button (mods/blueprint), their ids added to `enabled`, asset paths under mods/my-tabs/.
+// Changes: Work Items and PRs panel buttons (mods/ado), their ids added to `enabled`, asset paths under mods/my-tabs/.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
@@ -131,8 +131,8 @@ export default class Tabs extends View {
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    // The Azure DevOps panels (mods/ado) and Blueprint (mods/blueprint) are always offered, beside the ones the welcome enabled.
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "ado-work-items", "ado-pull-requests", "blueprint"];
+    // The Azure DevOps panels (mods/ado) are always offered, beside the ones the welcome enabled.
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), "ado-work-items", "ado-pull-requests"];
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
@@ -155,7 +155,6 @@ export default class Tabs extends View {
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .child(panelButton("ado-work-items", "Work Items", "mods/ado/board.svg"))
       .child(panelButton("ado-pull-requests", "PRs", "mods/ado/pull-request.svg"))
-      .child(panelButton("blueprint", "Blueprint", "mods/blueprint/icon.svg"))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/my-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/my-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/my-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));

@@ -64,10 +64,13 @@ function Get-OwnFiles([string]$Root, [string]$Folder) {
 
 function Get-RepoFiles { Get-OwnFiles $Script:RepoHerdr $Script:RepoHerdr }
 
-# The mod folders this repository owns ("ado", "my-tabs", ...).
+# The mod folders this repository owns ("ado", "my-tabs", ...): those with a mod.json. A deleted mod's
+# folder can stay behind holding only ignored files Herdr wrote (gpui-kit.d.ts, jsconfig.json); counting
+# it would keep its live files and `herdr-app check` an empty folder.
 function Get-RepoMods {
     # .Name, not `ForEach-Object Name`: that form honours -WhatIf and would return nothing under it.
-    (Get-ChildItem -LiteralPath (Join-Path $Script:RepoHerdr 'mods') -Directory).Name
+    (Get-ChildItem -LiteralPath (Join-Path $Script:RepoHerdr 'mods') -Directory |
+        Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'mod.json') -PathType Leaf }).Name
 }
 
 # Herdr's shipped mod and layout names, from <home>/installed.json: { "<mod>": {...}, "layout:<name>": {...} }.

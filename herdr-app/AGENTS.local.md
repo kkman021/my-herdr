@@ -3,7 +3,7 @@
 ## Source of truth (2026-11-30)
 
 - The files of this setup that are not Herdr's (this file, `settings.json`, `layouts/my-layout.json`,
-  `mods/ado`, `mods/blueprint`, `mods/claude-sessions`, `mods/file-actions`, `mods/my-files`, `mods/my-tabs`) are kept in
+  `mods/ado`, `mods/claude-sessions`, `mods/file-actions`, `mods/my-files`, `mods/my-tabs`) are kept in
   a local clone of https://github.com/kkman021/my-herdr, folder `herdr-app/`. The clone's path on this
   machine is `$source` in `.my-herdr-deployed.json` (hidden, in this folder; written by every deploy).
 - Edit them there and deploy with `scripts/deploy.ps1`; a change made here is refused by the next deploy
@@ -136,28 +136,3 @@
 - Running match: a Claude agent whose cleaned terminal title equals the session title. Click focuses
   that pane, else `tab.new {folder: session cwd, argv: ["claude","--resume",id]}`.
 - Refresh: every 15 s while the window is visible, on focus moving to another terminal, and the ↻ button.
-
-## Blueprint panel (2026-11-30; verified on Windows 2026-12-01: connect, + new diagram, E request, active/current/done marks)
-
-- `mods/blueprint` is an unmodified copy of `mods/blueprint` from
-  https://github.com/chappse6/herdr-blueprint-app (MIT, version 0.3.6, commit d975710). Keep it
-  unmodified so a new upstream version can be copied over as a whole.
-- Wiring: `my-layout` `panel-body` child `blueprint` (`{ mod: "blueprint", props: { panel: true } }`)
-  and the `my-tabs` button `panelButton("blueprint", "Blueprint", "mods/blueprint/icon.svg")` with
-  `"blueprint"` appended to `enabled`. The panel is remembered per space like the other panels
-  (upstream's own button makes it per tab; not applied here).
-- Do NOT run `herdr-app do blueprint.add-button` / `remove-button`: they clone the shipped `tabs`
-  as `tabs-blueprint`, write `layouts/main-blueprint.json` from `main.json` and switch to it,
-  which leaves `my-layout`.
-- Do NOT apply Blueprint's own "Update" button request here (it asks the agent to overwrite
-  `~/.config/herdr-app/mods/blueprint` in place). Update in the my-herdr repository: copy the new
-  upstream `mods/blueprint/` over `herdr-app/mods/blueprint/`, update the version and commit in
-  `licenses/THIRD-PARTY-NOTICES.md`, then deploy. `herdr-app do blueprint.update-check-off` hides
-  the button.
-- What it does: types prompts into the tab's agent terminal with `hc send` (connect, `E` change
-  requests, `+` new diagram); reads and watches `data/blueprint/projects/<name>-<hash>/` (`*.mmd`,
-  `topic.txt`, `project.json`), deletes unpinned diagrams after 7 days; runs `git rev-parse`; reads
-  `~/.claude/settings.json` (`language`); GETs its `mod.json` from raw.githubusercontent.com once a
-  day (shared state `blueprint.update`). PNG export is macOS only. Upstream says Windows is untested.
-- Diagrams and shared state (`blueprint.lang`, `blueprint.update`) are not in the repository and stay
-  when the mod is removed: delete `data/blueprint/` by hand if wanted.

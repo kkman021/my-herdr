@@ -91,7 +91,7 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 ## blueprint
 
-[herdr-blueprint-app](https://github.com/chappse6/herdr-blueprint-app) 的 `mods/blueprint`（MIT，0.3.6，commit `d975710`），原封不動複製；上游標示 Windows 尚未測試，目前在 `feature/blueprint` 分支試用。
+[herdr-blueprint-app](https://github.com/chappse6/herdr-blueprint-app) 的 `mods/blueprint`（MIT，0.3.6，commit `d975710`），原封不動複製。上游標示 Windows 尚未測試；本機（Windows）已實測 connect、`+` 新增圖、`E` 修改方塊與進度標記。
 
 - 開啟：tab 列的 **Blueprint** 按鈕（右側面板，跟著目前的 tab），或在 Git Bash 執行 `herdr-app do pane.split --direction right --mod blueprint` 開成 pane。
 - 第一次：面板列出 tab 內的 agent，點一個，Blueprint 以 `hc send` 把繪圖指示打進該 agent 的 terminal；agent 把 `.mmd` 存進 Blueprint 的資料夾後就會顯示。

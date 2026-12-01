@@ -137,7 +137,7 @@
   that pane, else `tab.new {folder: session cwd, argv: ["claude","--resume",id]}`.
 - Refresh: every 15 s while the window is visible, on focus moving to another terminal, and the ↻ button.
 
-## Blueprint panel (2026-11-30, branch feature/blueprint, under test)
+## Blueprint panel (2026-11-30; verified on Windows 2026-12-01: connect, + new diagram, E request, active/current/done marks)
 
 - `mods/blueprint` is an unmodified copy of `mods/blueprint` from
   https://github.com/chappse6/herdr-blueprint-app (MIT, version 0.3.6, commit d975710). Keep it

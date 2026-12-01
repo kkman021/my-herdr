@@ -13,4 +13,4 @@ jsconfig.json
 Thumbs.db
 .DS_Store
 node_modules/
-/.omc
+.omc/

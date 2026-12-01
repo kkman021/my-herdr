@@ -40,6 +40,12 @@ herdr-app do layout.switch --name my-layout
 - 新追蹤一個在 Herdr home 建立或 clone 的項目 → `./scripts/pull.ps1 -Add mods/<name>`、`-Add layouts/<name>.json` 或 `-Add keys.json`（改過快捷鍵時；目前的 `keys.json` 與 Herdr 預設相同，所以不追蹤，以免 Herdr 升級時不再更新預設快捷鍵）。Herdr 內建的 mod、layout 會被拒絕，要先 clone。
 - `pull.ps1` 只拉回「上次部署或拉回之後在線上被改過」的檔案；repo 裡尚未部署的修改不會被覆蓋。
 - Herdr 升級後，若內建 `files` 或 `tabs` 有變，比對新版後把 `my-files`、`my-tabs` 的改動重新套用（改動位置列在 `herdr-app/AGENTS.local.md`）。
+- 移除一個由本 repo 部署的 mod（例如 `blueprint`）：
+  1. 刪掉 `herdr-app/mods/<name>/`，同一個 commit 內移除所有引用處：`my-layout.json` 中用到它的區塊、`my-tabs/main.js` 的按鈕與 `enabled`、本 README 對應的段落、`herdr-app/AGENTS.local.md` 的筆記、`licenses/THIRD-PARTY-NOTICES.md` 的條目。只刪一半，layout 會指向不存在的 mod，或按鈕會切到空的面板。
+  2. `./scripts/deploy.ps1 -WhatIf` 確認列出 `remove mods/<name>/...`，再 `./scripts/deploy.ps1`。deploy 依 `.my-herdr-deployed.json` 得知該 mod 曾由本 repo 部署，刪除線上檔案前先備份。
+  3. deploy 不刪 Herdr 產生的檔案（`gpui-kit.d.ts`、`jsconfig.json`）與 mod 執行時的資料，需要時手動刪：`~/.config/herdr-app/mods/<name>/`、`~/.config/herdr-app/data/<name>/`（`blueprint` 的圖在這裡）。shared state（如 `blueprint.lang`）會留在 Herdr 內，不影響其他 mod。
+  4. `herdr-app status`（Git Bash）的 `errors` 應為空。
+  - 不是本 repo 部署的 mod（手動複製進去的）deploy 不會處理：先移除 layout 中的引用，再手動刪資料夾。Herdr 內建的 mod 無法移除（啟動時會重裝），只能從 layout 拿掉。用過上游 `blueprint.add-button` 的話，先執行 `herdr-app do blueprint.remove-button` 再刪 mod。
 - 用 Claude Code 在本 repo 工作時，`CLAUDE.md` 與 project skill `herdr-extension`（`.claude/skills/herdr-extension/SKILL.md`）說明要先讀的 Herdr 文件、實作方式、測試與部署步驟。
 
 ## my-layout

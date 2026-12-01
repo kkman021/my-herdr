@@ -14,7 +14,7 @@
 
 ## Lucide / Feather icons
 
-`herdr-app/mods/my-files/collapse.svg` is Lucide's `chevrons-down-up`. `herdr-app/mods/my-files/chevron-down.svg` and `chevron-right.svg` are Lucide icons, copied with Herdr's `files` mod (`chevron-down` and `chevron-right` are derived from Feather). `herdr-app/mods/ado/board.svg` and `pull-request.svg` are drawn in Lucide's style; they are listed here as well in case they count as derived works.
+`herdr-app/mods/my-files/collapse.svg` is Lucide's `chevrons-down-up`. `herdr-app/mods/my-files/chevron-down.svg` and `chevron-right.svg` are Lucide icons, copied with Herdr's `files` mod (`chevron-down` and `chevron-right` are derived from Feather). `herdr-app/mods/ado/board.svg` and `pull-request.svg` are drawn in Lucide's style; they are listed here as well in case they count as derived works. `herdr-app/mods/ado/chevron-down.svg` and `chevron-right.svg` are the same files as `my-files`'; `collapse-all.svg` is Lucide's `chevrons-down-up` and `expand-all.svg` is Lucide's `chevrons-up-down`; `pin.svg` and `pin-off.svg` are Lucide icons, copied from Herdr's shipped `workspace-chrome` mod on 2026-12-01 (Apache License 2.0).
 https://github.com/lucide-icons/lucide
 
 ```

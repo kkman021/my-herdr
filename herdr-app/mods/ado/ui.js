@@ -1,6 +1,14 @@
 // Small building blocks both panels draw with.
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
+
+/** A square icon button for the title row and rows; clicks do not reach the row under it. */
+export function iconButton(t, id, icon, tip, onClick, { size = 22, iconSize = 14, color } = {}) {
+  return div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(6).cursor_pointer()
+    .text_color(color ?? t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip(tip)
+    .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
+    .child(svg(icon).size(iconSize));
+}
 
 /** A clickable pill; `primary` fills it, `disabled` greys it out and ignores clicks. */
 export function button(t, id, label, onClick, { primary = false, disabled = false } = {}) {
@@ -13,17 +21,20 @@ export function button(t, id, label, onClick, { primary = false, disabled = fals
 }
 
 /**
- * The panel frame: a title row (with optional back arrow and right-side text), a toolbar, an
- * optional notice line, and a body. `view` names the body's scroll area, so each view keeps its own.
+ * The panel frame: a title row (with optional back arrow, right-side text and `actions` after it),
+ * a toolbar, an optional notice line, an optional `top` area (its own scroll, at most `topMaxH`
+ * high) and a body. `view` names the scroll areas, so each view keeps its own.
  */
-export function frame(t, { id, view = "main", title, right, onBack, toolbar, notice, body }) {
+export function frame(t, { id, view = "main", title, right, actions, onBack, toolbar, notice, top, topMaxH = 220, body }) {
   return v_flex().id(id).size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
     .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
       .when(Boolean(onBack), (el) => el.child(div().id(`${id}-back`).w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => onBack(cx)).child("←")))
       .child(div().font_semibold().flex_none().child(title))
-      .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(right ?? "")))
+      .child(div().flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim).child(right ?? ""))
+      .when(Boolean(actions?.length), (el) => el.child(h_flex().flex_none().gap(2).items_center().children(actions))))
     .when(Boolean(toolbar?.length), (el) => el.child(h_flex().flex_none().flex_wrap().gap(6).px(10).py(8).border_b(1).border_color(t.border).children(toolbar)))
     .when(Boolean(notice), (el) => el.child(h_flex().flex_none().px(14).py(6).border_b(1).border_color(t.border).text_size(12).text_color(t.ansi1).child(notice)))
+    .when(Boolean(top?.length), (el) => el.child(v_flex().id(`${id}-top-${view}`).flex_none().max_h(topMaxH).overflow_y_scrollbar().p(8).gap(2).border_b(1).border_color(t.border).children(top)))
     .child(v_flex().id(`${id}-body-${view}`).flex_1().min_h(0).overflow_y_scrollbar().p(8).gap(2).children(body));
 }
 

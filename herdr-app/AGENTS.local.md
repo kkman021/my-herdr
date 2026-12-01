@@ -108,6 +108,22 @@
   `run()` returns null: no terminal id, so the result line only says the tab was opened.
   Previous `hc send --if idle` version: `~/.config/herdr-app-backups/20261130-133325-ado-claude-go/`.
 - Work item filters are kept per project in the mod's `localStorage`.
+- Work Items tree and pins (2026-12-01):
+  - Each row with children starts with a chevron (`chevron-down` / `chevron-right`) that folds
+    it; its type reads `Story (N)`, N = children drawn under it (`buildTree` `childCount`; a
+    leaf shows no count). The title row's `actions` (a `frame` option in `ui.js`) hold expand
+    all / collapse all (`expand-all.svg`, `collapse-all.svg`); collapse all folds
+    `parentIdsOf(tasks, ancestors)`. Folded ids: `localStorage` `ado.workitems.collapsed:<project>`
+    (newest 500 kept).
+  - Pins: `ado.workitems.pins:<project>` (ids in pin order). The pinned rows are fetched by id
+    whatever the filters (`client.getTaskRows`: `workitemsbatch` with `errorPolicy: "omit"`, so a
+    deleted or unreadable id is left out instead of failing the batch; verified live 2026-12-01)
+    and drawn flat in the `frame` `top` area (own scroll, at most 220px) above the tree. Pinned
+    rows stay in the tree too (yellow pin). Pin / Unpin: the pin on a row, the pin-off on a
+    pinned row, or the Pin button in the detail view.
+  - Icons `chevron-*.svg`, `collapse-all.svg` (Lucide `chevrons-down-up`), `expand-all.svg`
+    (Lucide `chevrons-up-down`), `pin.svg`, `pin-off.svg` (copied from Herdr's shipped
+    `workspace-chrome`) are listed in `licenses/THIRD-PARTY-NOTICES.md`.
 - Setup without Claude Code (`setup.js` writes, `setup-form.js` UI), same files and text as the
   plugin's `/ado-tasks` setup: step 1 writes `.claude/ado.json` at the git top folder (or rewrites
   a broken one where it is) and adds `.claude/settings.local.json` to `.gitignore`; step 2 checks

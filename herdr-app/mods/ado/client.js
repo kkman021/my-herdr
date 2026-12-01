@@ -51,6 +51,13 @@ export function createClient(config) {
       return { tasks, ancestors };
     },
 
+    /** List rows for the given ids (the pinned items), whatever the filters; a deleted or unreadable id is left out. */
+    async getTaskRows(ids) {
+      const wanted = ids.slice(0, MAX_TASKS);
+      if (wanted.length === 0) return [];
+      return toTaskRows(config, wanted, await send("POST", api(`wit/workitemsbatch?${API}`), { body: { ids: wanted, fields: LIST_FIELDS, errorPolicy: "omit" } }));
+    },
+
     /** Every iteration; empty when the PAT may not read them, so the list still loads. */
     async listIterations() {
       try { return toIterationOptions(await send("GET", api(`wit/classificationnodes/Iterations?$depth=10&${API}`)), new Date().toISOString().slice(0, 10)); }

@@ -26,7 +26,14 @@ for (const [name, filters] of Object.entries({
   console.log(`\n${name}: ${tasks.length} items, ${ancestors.length} context ancestors`);
   for (const l of buildTree(tasks, ancestors)) console.log(`  ${l.prefix}${l.isContext ? "(ctx) " : ""}${l.row.type} #${l.row.id} ${l.row.state} | ${l.row.title}`);
 }
-console.log(`\niterations: ${(await client.listIterations()).map((i) => i.path + (i.isCurrent ? " (current)" : "")).join(", ") || "none"}`);
+{
+  // Pinned rows: fetched by id whatever the filters; an id that does not exist is left out, not an error.
+  const { tasks } = await client.listTasks({ owner: "*", includeClosed: true, iteration: "" });
+  const ids = [...tasks.slice(0, 3).map((t) => t.id), 2147483000];
+  const rows = await client.getTaskRows(ids);
+  console.log(`\npinned rows for ${ids.join(",")}: ${rows.map((r) => `#${r.id} ${r.type} ${r.state}`).join(", ") || "none"}`);
+}
+console.log(`\niterations:${(await client.listIterations()).map((i) => i.path + (i.isCurrent ? " (current)" : "")).join(", ") || "none"}`);
 
 const id = Number(process.argv[3] ?? 0);
 if (id) {

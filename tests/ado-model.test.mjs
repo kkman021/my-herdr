@@ -81,3 +81,36 @@ test("toIterationOptions: path without \\Iteration\\, current flagged", () => {
 test("base64 matches Buffer for ASCII and UTF-8", () => {
   for (const s of [":abc", ":", ":ab", ":中文PAT😀"]) assert.equal(m.base64(s), Buffer.from(s, "utf8").toString("base64"));
 });
+
+test("buildTree: childCount counts drawn children only; leaf is 0", () => {
+  const lines = m.buildTree([{ id: 3, parentId: 1 }, { id: 4, parentId: 1 }, { id: 5, parentId: 3 }], [{ id: 1 }, { id: 2 }]);
+  assert.deepEqual(lines.map((l) => [l.row.id, l.childCount, l.collapsed]), [[1, 2, false], [3, 1, false], [5, 0, false], [4, 0, false]]);
+});
+test("buildTree: collapsed parent hides its descendants, guides of siblings unchanged", () => {
+  const tasks = [{ id: 3, parentId: 1 }, { id: 5, parentId: 3 }, { id: 4, parentId: 1 }];
+  const lines = m.buildTree(tasks, [{ id: 1 }], new Set([3]));
+  assert.deepEqual(lines.map((l) => [l.row.id, l.prefix, l.collapsed]), [[1, "", false], [3, "├─ ", true], [4, "└─ ", false]]);
+  assert.equal(lines[1].childCount, 1);
+});
+test("buildTree: a collapsed id that is a leaf is not marked collapsed", () => {
+  assert.equal(m.buildTree([{ id: 9 }], [], new Set([9]))[0].collapsed, false);
+});
+test("parentIdsOf: ids with drawn children, at any depth", () => {
+  assert.deepEqual(m.parentIdsOf([{ id: 3, parentId: 1 }, { id: 5, parentId: 3 }, { id: 7 }], [{ id: 1 }]), [1, 3]);
+});
+test("togglePin: appends, then removes", () => {
+  assert.deepEqual(m.togglePin([1, 2], 3), [1, 2, 3]);
+  assert.deepEqual(m.togglePin([1, 2, 3], 2), [1, 3]);
+});
+test("pinnedEntries: pin order, later rows win, unknown ids kept without row", () => {
+  const e = m.pinnedEntries([5, 9, 2], [{ id: 2, title: "old" }, { id: 5, title: "x" }, { id: 2, title: "new" }]);
+  assert.deepEqual(e, [{ id: 5, row: { id: 5, title: "x" } }, { id: 9 }, { id: 2, row: { id: 2, title: "new" } }]);
+});
+test("idList: keeps positive integers once, drops the rest", () => {
+  assert.deepEqual(m.idList([3, "4", 3, -1, 2.5, 7]), [3, 7]);
+  assert.deepEqual(m.idList({ a: 1 }), []);
+});
+test("toTaskRows: null entries (errorPolicy omit) are skipped", () => {
+  const rows = m.toTaskRows({ collectionUrl: "https://h", projectPath: "P" }, [1, 2], { value: [null, { id: 2, fields: { "System.Title": "T" } }] });
+  assert.deepEqual(rows.map((r) => r.id), [2]);
+});

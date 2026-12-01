@@ -64,6 +64,8 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 **Work Items**（`{"view":"work-items"}`）
 - 列出 work items 的父子樹（含未符合篩選但用來定位的上層項目，以淡色顯示）。
+- 樹狀收合：有子項目的列最左邊有箭頭可收合／展開，類型後面顯示下一層的數量，例如 `Epic (8)`；標題列右側兩個按鈕「全部展開」「全部收合」。收合狀態依專案保存。
+- Pin：每列的圖釘把 work item 加入列表上方的 **Pinned** 區塊（依 pin 的順序、平面列出，不受篩選影響，已關閉或指派給別人也照樣顯示）；Pinned 列上的圖釘或明細頁的 Unpin 取消。被 pin 的項目仍留在下方的樹中（圖釘以黃色顯示）。Pin 清單依專案保存在本機。
 - 篩選：Owner（Me / Everyone / 清單中的人）、Iteration、Include closed；篩選條件依專案保存。
 - 點一列看明細：Area、Iteration、Tags、父子關係、Description、Acceptance criteria、Repro steps、最近 20 則留言。`↗` 用瀏覽器開啟。
 - **Claude Go**：按一下，在目前 space 最後開一個新 tab（不切換畫面），於 repo 根目錄啟動 `claude`，第一則訊息為 `使用 ado-tasks:claude-go skill 處理 Azure DevOps <Type> #<id>「<title>」(<url>)`。
@@ -81,7 +83,7 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 **限制**：Claude Go 只在本機 space 驗證過；遠端機器上的 space 未測試。
 
-**它會做的事**：以 PAT 呼叫 Azure DevOps REST（唯讀）；PAT 只送給 `dev.azure.com`、`*.visualstudio.com`，其他 https 主機需按一次 Allow，http 一律拒絕；Setup 會寫入 repo 的 `.claude/` 與 `.gitignore`；Claude Go 以 `tab.new` 啟動 `claude`。
+**它會做的事**：以 PAT 呼叫 Azure DevOps REST（唯讀；Pinned 區塊另以 id 批次讀取被 pin 的項目）；PAT 只送給 `dev.azure.com`、`*.visualstudio.com`，其他 https 主機需按一次 Allow，http 一律拒絕；Setup 會寫入 repo 的 `.claude/` 與 `.gitignore`；Claude Go 以 `tab.new` 啟動 `claude`。
 
 **相依**：
 - 面板要出現：`my-layout` 的兩個 `panel-body` 區塊與 `my-tabs` 的兩個按鈕（`mod.json` 是 `"place": "none"`，單獨安裝不會自動出現）。

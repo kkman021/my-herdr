@@ -72,9 +72,9 @@ function toRow(ref, id, fields) {
   };
 }
 
-/** Rows in the WIQL order (the batch answer does not keep it). */
+/** Rows in the WIQL order (the batch answer does not keep it); ids the answer lacks (deleted, no access) are left out. */
 export function toTaskRows(ref, ids, batch) {
-  const byId = new Map((batch?.value ?? []).map((item) => [item.id, item]));
+  const byId = new Map((batch?.value ?? []).filter((item) => item && typeof item.id === "number").map((item) => [item.id, item]));
   return ids.flatMap((id) => (byId.has(id) ? [toRow(ref, id, byId.get(id).fields ?? {})] : []));
 }
 
@@ -158,8 +158,10 @@ export function toTaskDetail(ref, id, item, comments) {
 /**
  * The parent/child forest in drawing order with tree guides. A row whose parent is loaded is
  * drawn under it; siblings keep the order of their earliest matching row (newest change first).
+ * `childCount` is the number of children drawn under a row (0 for a leaf); the descendants of an
+ * id in `collapsed` are left out and its line says `collapsed`.
  */
-export function buildTree(tasks, ancestors) {
+export function buildTree(tasks, ancestors, collapsed = new Set()) {
   const nodes = new Map();
   tasks.forEach((row, index) => nodes.set(row.id, { row, isContext: false, children: [], rank: index }));
   for (const row of ancestors) if (!nodes.has(row.id)) nodes.set(row.id, { row, isContext: true, children: [], rank: Infinity });
@@ -188,17 +190,35 @@ export function buildTree(tasks, ancestors) {
   roots.forEach(rankOf);
 
   const lines = [];
+  const drawn = (siblings) => siblings.filter((n) => n.rank !== Infinity).sort((a, b) => a.rank - b.rank);
   const emit = (siblings, guide, isRoot) => {
-    const ordered = siblings.filter((n) => n.rank !== Infinity).sort((a, b) => a.rank - b.rank);
+    const ordered = drawn(siblings);
     ordered.forEach((node, index) => {
       const isLast = index === ordered.length - 1;
-      lines.push({ row: node.row, isContext: node.isContext, prefix: isRoot ? "" : `${guide}${isLast ? "└─ " : "├─ "}` });
-      emit(node.children, isRoot ? "" : `${guide}${isLast ? "   " : "│  "}`, false);
+      const children = drawn(node.children);
+      const isCollapsed = children.length > 0 && collapsed.has(node.row.id);
+      lines.push({ row: node.row, isContext: node.isContext, prefix: isRoot ? "" : `${guide}${isLast ? "└─ " : "├─ "}`, childCount: children.length, collapsed: isCollapsed });
+      if (!isCollapsed) emit(children, isRoot ? "" : `${guide}${isLast ? "   " : "│  "}`, false);
     });
   };
   emit(roots, "", true);
   return lines;
 }
+
+/** Ids of the rows that have children in the full tree: what "collapse all" folds. */
+export const parentIdsOf = (tasks, ancestors) => buildTree(tasks, ancestors).filter((line) => line.childCount > 0).map((line) => line.row.id);
+
+/** Pinned ids in pin order: `id` added at the end, or removed when already there. */
+export const togglePin = (pins, id) => (pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id]);
+
+/** The pinned section's entries in pin order: { id, row } when the row is known, else { id } (deleted, no access, not loaded yet). */
+export function pinnedEntries(pins, rows) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return pins.map((id) => (byId.has(id) ? { id, row: byId.get(id) } : { id }));
+}
+
+/** A stored list of work item ids (localStorage JSON); anything else is dropped. */
+export const idList = (value) => (Array.isArray(value) ? [...new Set(value.filter((id) => Number.isInteger(id) && id > 0))] : []);
 
 // ---- pull requests --------------------------------------------------------------------
 

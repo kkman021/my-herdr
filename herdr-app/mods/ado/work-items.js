@@ -1,13 +1,13 @@
 // The Work Items panel: the hierarchy of the repository's work items, filters, and one item's details.
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { settings } from "herdr";
 import { createClient } from "./client.js";
-import { ANY_OWNER, ME, assigneesOf, buildTree } from "./model.js";
+import { ANY_OWNER, ME, assigneesOf, buildTree, idList, parentIdsOf, pinnedEntries, togglePin } from "./model.js";
 import { openUrl, taskGoPrompt } from "./actions.js";
 import { ClaudeGo } from "./go.js";
 import { SetupForm } from "./setup-form.js";
-import { button, frame, note, paragraph, section, typeColor, typeTag, errorText, clock, localDateTime, monoFont } from "./ui.js";
+import { button, iconButton, frame, note, paragraph, section, typeColor, typeTag, errorText, clock, localDateTime, monoFont } from "./ui.js";
 
 const DEFAULT_FILTERS = { owner: ME, includeClosed: false, iteration: "" };
 
@@ -19,6 +19,17 @@ function saveFilters(key, filters) {
   try { localStorage.setItem(key, JSON.stringify(filters)); } catch { /* per-viewer convenience only */ }
 }
 
+/** Pinned and collapsed ids are kept per project like the filters; a bad value reads as empty. */
+function loadIds(key) {
+  try { return idList(JSON.parse(localStorage.getItem(key) ?? "[]")); }
+  catch { return []; }
+}
+function saveIds(key, ids) {
+  try { localStorage.setItem(key, JSON.stringify(ids)); } catch { /* per-viewer convenience only */ }
+}
+/** Collapsed ids of parents no longer listed stay stored, so only the newest this many are kept. */
+const MAX_COLLAPSED = 500;
+
 const ownerLabel = (owner) => (owner === ME ? "Me" : owner === ANY_OWNER ? "Everyone" : owner);
 
 export class WorkItemsPanel {
@@ -29,6 +40,7 @@ export class WorkItemsPanel {
     this.config = null;
     this.client = null;
     this.gen = 0; // bumped by every list load and every attach; a result from an older one is dropped
+    this.pinGen = 0; // the same for the pinned rows
   }
 
   /** A new repository (or the same one after a config change): start over. */
@@ -36,8 +48,14 @@ export class WorkItemsPanel {
     this.gen++;
     this.config = config;
     this.client = config.missing ? null : createClient(config);
-    this.filterKey = `ado.workitems.filters:${config.collectionUrl}/${config.projectName}`;
+    const project = `${config.collectionUrl}/${config.projectName}`;
+    this.filterKey = `ado.workitems.filters:${project}`;
+    this.pinKey = `ado.workitems.pins:${project}`;
+    this.collapsedKey = `ado.workitems.collapsed:${project}`;
     this.filters = loadFilters(this.filterKey);
+    this.pins = loadIds(this.pinKey);
+    this.collapsed = new Set(loadIds(this.collapsedKey));
+    this.pinnedRows = []; this.pinStatus = "idle"; this.pinError = null; this.pinGen++;
     this.tasks = []; this.ancestors = []; this.iterations = [];
     this.status = "idle"; this.error = null; this.notice = null; this.picker = null; this.selected = null; this.fetchedAt = null;
     this.go.reset(); this.setup.reset();
@@ -63,6 +81,7 @@ export class WorkItemsPanel {
     const gen = ++this.gen, client = this.client, filters = this.filters;
     const current = () => gen === this.gen && client === this.client;
     this.status = "loading"; this.error = null; this.picker = null;
+    this.loadPins(cx);
     cx.notify();
     cx.spawn(async (cx) => {
       try {
@@ -75,6 +94,46 @@ export class WorkItemsPanel {
       }
       cx.notify();
     });
+  }
+
+  /** Fetches the pinned rows by id, whatever the filters (a closed or reassigned item stays). */
+  loadPins(cx) {
+    if (!this.client) return;
+    const gen = ++this.pinGen, client = this.client, ids = this.pins;
+    if (ids.length === 0) { this.pinnedRows = []; this.pinStatus = "ok"; this.pinError = null; return; }
+    this.pinStatus = "loading";
+    cx.spawn(async (cx) => {
+      try {
+        const rows = await client.getTaskRows(ids);
+        if (gen !== this.pinGen || client !== this.client) return;
+        this.pinnedRows = rows; this.pinStatus = "ok"; this.pinError = null;
+      } catch (e) {
+        if (gen !== this.pinGen || client !== this.client) return;
+        this.pinStatus = "error"; this.pinError = errorText(e);
+      }
+      cx.notify();
+    });
+  }
+
+  /** Pins or unpins `row`; a row already loaded shows at once, an id alone makes the pinned rows load. */
+  togglePin(row, cx) {
+    this.pins = togglePin(this.pins, row.id);
+    saveIds(this.pinKey, this.pins);
+    if (!this.pins.includes(row.id)) this.pinnedRows = this.pinnedRows.filter((r) => r.id !== row.id);
+    else if (row.title !== undefined) this.pinnedRows = [...this.pinnedRows.filter((r) => r.id !== row.id), row];
+    else this.loadPins(cx);
+    cx.notify();
+  }
+
+  setCollapsed(ids, cx) {
+    this.collapsed = new Set(ids);
+    saveIds(this.collapsedKey, [...this.collapsed].slice(-MAX_COLLAPSED));
+    cx.notify();
+  }
+
+  toggleCollapsed(id, cx) {
+    const others = [...this.collapsed].filter((x) => x !== id);
+    this.setCollapsed(this.collapsed.has(id) ? others : [...others, id], cx);
   }
 
   openDetail(id, cx) {
@@ -116,27 +175,79 @@ export class WorkItemsPanel {
     ];
     const body = [];
     if (this.error) body.push(note(t, this.error, t.ansi1));
-    const lines = buildTree(this.tasks, this.ancestors);
+    const lines = buildTree(this.tasks, this.ancestors, this.collapsed);
     if (this.status === "ok" && lines.length === 0) body.push(note(t, "No work items match this filter."));
     if (loading && lines.length === 0) body.push(note(t, "Loading work items…"));
     const mono = monoFont(settings());
-    for (const line of lines) body.push(this.row(t, line, mono));
+    const pinned = new Set(this.pins);
+    for (const line of lines) body.push(this.row(t, line, mono, pinned.has(line.row.id)));
     if (this.fetchedAt) body.push(note(t, `${this.tasks.length} items · updated ${clock(this.fetchedAt)} · click a row for details, ↗ opens the browser`));
-    return frame(t, { id: "ado-wi", view: "list", title: "Work Items", right: this.config.projectName, toolbar, notice: this.notice, body });
+    const parents = parentIdsOf(this.tasks, this.ancestors);
+    const actions = parents.length === 0 ? [] : [
+      iconButton(t, "ado-wi-expand-all", "mods/ado/expand-all.svg", "全部展開", (cx) => this.setCollapsed([], cx)),
+      iconButton(t, "ado-wi-collapse-all", "mods/ado/collapse-all.svg", "全部收合", (cx) => this.setCollapsed(parents, cx)),
+    ];
+    return frame(t, { id: "ado-wi", view: "list", title: "Work Items", right: this.config.projectName, actions, toolbar, notice: this.notice, top: this.pinnedSection(t), body });
   }
 
-  row(t, line, mono) {
-    const { row, isContext, prefix } = line;
+  /** The pinned items, flat and in pin order, above the tree; nothing when none is pinned. */
+  pinnedSection(t) {
+    if (this.pins.length === 0) return [];
+    const out = [h_flex().h(20).flex_none().px(6).gap(6).items_center().text_size(11.5).font_semibold().text_color(t.muted)
+      .child(svg("mods/ado/pin.svg").size(12)).child(`Pinned (${this.pins.length})`)];
+    if (this.pinStatus === "error") out.push(note(t, this.pinError, t.ansi1));
+    for (const entry of pinnedEntries(this.pins, [...this.pinnedRows, ...this.tasks, ...this.ancestors])) {
+      out.push(entry.row ? this.pinnedRow(t, entry.row) : this.missingPin(t, entry.id));
+    }
+    return out;
+  }
+
+  pinnedRow(t, row) {
+    return h_flex().id(`ado-wi-pinned-${row.id}`).h(26).flex_none().px(6).gap(6).items_center().rounded(6).cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => this.openDetail(row.id, cx))
+      .child(div().flex_none().text_size(11).font_semibold().text_color(typeColor(t, row.type)).child(typeTag(row.type)))
+      .child(div().flex_none().text_size(12).text_color(t.dim).child(`#${row.id}`))
+      .child(div().flex_1().min_w(0).truncate().child(row.title))
+      .child(div().flex_none().text_size(11).text_color(t.dim).child(row.state))
+      .child(iconButton(t, `ado-wi-unpin-${row.id}`, "mods/ado/pin-off.svg", "Unpin", (cx) => this.togglePin(row, cx), { size: 20, iconSize: 13 }))
+      .child(this.webLink(t, `ado-wi-pinned-web-${row.id}`, row.url));
+  }
+
+  /** A pinned id with no row: still loading, or deleted / not readable with this PAT. */
+  missingPin(t, id) {
+    const why = this.pinStatus === "loading" ? "Loading…" : this.pinStatus === "error" ? "Not loaded" : "Not found (deleted or no access)";
+    return h_flex().id(`ado-wi-pinned-${id}`).h(26).flex_none().px(6).gap(6).items_center()
+      .child(div().flex_none().text_size(12).text_color(t.dim).child(`#${id}`))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(why))
+      .child(iconButton(t, `ado-wi-unpin-${id}`, "mods/ado/pin-off.svg", "Unpin", (cx) => this.togglePin({ id }, cx), { size: 20, iconSize: 13 }));
+  }
+
+  webLink(t, id, url) {
+    return div().id(id).flex_none().px(4).text_color(t.muted).rounded(4).hover((s) => s.bg(t.selected))
+      .on_click((_e, cx) => { cx.stop_propagation(); this.open(url, cx); }).child("↗");
+  }
+
+  row(t, line, mono, isPinned) {
+    const { row, isContext, prefix, childCount, collapsed } = line;
+    const type = typeTag(row.type) + (childCount > 0 ? ` (${childCount})` : "");
     return h_flex().id(`ado-wi-row-${row.id}`).h(26).flex_none().px(6).gap(6).items_center().rounded(6).cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => this.openDetail(row.id, cx))
+      .child(childCount > 0
+        ? div().id(`ado-wi-fold-${row.id}`).size(16).flex_none().flex().items_center().justify_center().rounded(4).text_color(t.dim)
+          .hover((s) => s.bg(t.selected).text_color(t.foreground)).tooltip(collapsed ? "展開" : "收合")
+          .on_click((_e, cx) => { cx.stop_propagation(); this.toggleCollapsed(row.id, cx); })
+          .child(svg(`mods/ado/chevron-${collapsed ? "right" : "down"}.svg`).size(12))
+        : div().w(16).flex_none())
       .when(prefix !== "", (el) => el.child(div().flex_none().text_color(t.dim).font_family(mono).child(prefix)))
-      .child(div().flex_none().text_size(11).font_semibold().text_color(isContext ? t.dim : typeColor(t, row.type)).child(typeTag(row.type)))
+      .child(div().flex_none().text_size(11).font_semibold().text_color(isContext ? t.dim : typeColor(t, row.type)).child(type))
       .child(div().flex_none().text_size(12).text_color(t.dim).child(`#${row.id}`))
       .child(div().flex_1().min_w(0).truncate().text_color(isContext ? t.dim : t.foreground).child(row.title))
       .child(div().flex_none().text_size(11).text_color(t.dim).child(row.state))
-      .child(div().id(`ado-wi-web-${row.id}`).flex_none().px(4).text_color(t.muted).rounded(4).hover((s) => s.bg(t.selected))
-        .on_click((_e, cx) => { cx.stop_propagation(); this.open(row.url, cx); }).child("↗"));
+      .child(iconButton(t, `ado-wi-pin-${row.id}`, "mods/ado/pin.svg", isPinned ? "Unpin" : "Pin", (cx) => this.togglePin(row, cx),
+        { size: 20, iconSize: 13, color: isPinned ? t.ansi3 : t.dim }))
+      .child(this.webLink(t, `ado-wi-web-${row.id}`, row.url));
   }
 
   renderPicker(t) {
@@ -170,6 +281,7 @@ export class WorkItemsPanel {
     const toolbar = [
       ...(job ? this.go.buttons(t, "ado-wi", job) : []),
       button(t, "ado-wi-reload", "Reload", (cx) => this.openDetail(sel.id, cx)),
+      ...(row ? [button(t, "ado-wi-pin", this.pins.includes(row.id) ? "Unpin" : "Pin", (cx) => this.togglePin(row, cx))] : []),
       ...(row?.url ? [button(t, "ado-wi-open", "Open ↗", (cx) => this.open(row.url, cx))] : []),
     ];
     const body = [];

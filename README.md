@@ -1,6 +1,6 @@
 # my-herdr
 
-個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、五個 mod 與設定。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
+個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、五個 mod 與設定，另有一個讓 Claude Code teammate 開在 hc terminal 的 tmux shim。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
 
 | 項目 | 類型 | 一句話 |
 |---|---|---|
@@ -11,10 +11,11 @@
 | [`my-files`](#my-files) | mod（clone 自 `files` 0.1.18） | 內建 Files 面板加上檔案類型圖示、git 狀態顏色、右鍵選單、Markdown 渲染預覽與編輯存檔 |
 | [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs 面板按鈕 |
 | `settings.json` | 設定 | 字型 Source Code Pro、深色、關閉 telemetry |
+| [`tmux-shim`](#tmux-shim) | CLI（自建，不在 Herdr home） | Claude Code agent team 的 teammate 改開在 hc terminal，列在 leader 底下 |
 
 ## 安裝
 
-需求：Herdr 桌面版（已啟動過一次，`~/.config/herdr-app` 已存在）、PowerShell 7（`pwsh`）。執行測試另需 Node.js 22 以上。
+需求：Herdr 桌面版（已啟動過一次，`~/.config/herdr-app` 已存在）、PowerShell 7（`pwsh`）。執行測試與 `tmux-shim` 另需 Node.js 22 以上。
 
 ```powershell
 git clone https://github.com/kkman021/my-herdr.git
@@ -152,10 +153,52 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 **相依**：`ado`（按鈕圖示 `mods/ado/board.svg`、`mods/ado/pull-request.svg`）與 `my-layout` 的 `panel`、`panel-body` 節點；Herdr 內建的 `menu`、`new-menu` mod 與 `mods/files/file.svg`、`mods/changes/changes.svg`、`mods/pane/close.svg` 圖示。
 
+## tmux-shim
+
+讓 Claude Code agent team 的 teammate 各自開在 hc terminal 裡，並列在 leader 的 terminal 底下成為子 agent，而不是全部跑在 leader 的行程內。它不是 Herdr 的 mod，不部署到 Herdr home。
+
+**原理**：Claude Code 的 `teammateMode` 設為 `tmux` 時，會呼叫 PATH 上的 `tmux` 來建立 pane。`tmux-shim/tmux.cmd` 排在 PATH 最前面接下這些呼叫，改用 `hc run` 建立 terminal。leader 與 teammate 之間的訊息走 Claude Code 自己的 mailbox，shim 只負責開關 terminal，不傳遞工作內容，leader 也讀不到 teammate 的畫面。
+
+**安裝與啟用**
+
+```powershell
+./scripts/install-tmux-shim.ps1 -WhatIf    # 預覽
+./scripts/install-tmux-shim.ps1 -Enable    # 複製到 %LOCALAPPDATA%\Programs\herdr-tmux-shim 並放到使用者 PATH 最前面
+```
+
+接著在 `~/.claude/settings.json` 加上 `"teammateMode": "tmux"`（腳本不改這個檔案），然後重啟 Herdr、hc core 與 Claude Code：PATH 與 `teammateMode` 都是在行程啟動時讀取的。停用：`./scripts/install-tmux-shim.ps1 -Disable`，並把 `teammateMode` 改回 `in-process`。
+
+**行為**
+
+- 只處理 Claude Code 的 teammate socket（`-L claude-swarm-<leader pid>`）。其餘呼叫原樣轉給 PATH 上自己目錄以外的第一個 `tmux.exe`（例如 psmux），所以手動使用 tmux 與其他工具不受影響；沒有真正的 tmux 時只回應 `tmux -V`。
+- teammate 預設不佔 tab，只出現在 leader 的子 agent 清單；設 `HC_TMUX_TAB=1` 時改開成 leader 所在 space 的 tab。在 hc terminal 以外執行 Claude 時，teammate 開成沒有父層的 hc terminal。
+- 每個 Claude session 一個狀態檔（`%LOCALAPPDATA%\herdr-tmux-shim\state\<socket>.json`），多個 session 互不干擾。
+- leader 正常結束或停止 teammate 時，Claude Code 會呼叫 `kill-pane`，terminal 隨之移除。leader 被強制終止時不會有這個呼叫；shim 每次被呼叫時會檢查其他 session 的 leader 行程是否還在，不在就關掉它留下的 terminal。清理發生在下一次有人呼叫 `tmux` 時（例如 `tmux -V`），不是即時的。
+- 關閉 terminal 前會比對 label，只關自己建立的。
+
+**環境變數**（都是選用）
+
+| 變數 | 用途 |
+|---|---|
+| `HC_TMUX_TAB=1` | teammate 開成 leader 所在 space 的 tab |
+| `HC_TMUX_LOG=<檔案>` | 每次呼叫記一行（時間、exit code、耗時、參數）；未知的 tmux 指令標 `unhandled` |
+| `HC_TMUX_REAL=<tmux.exe 絕對路徑>` | 指定真正的 tmux，不用 PATH 搜尋 |
+| `HC_TMUX_SH=<sh.exe 路徑>` | 指定執行 teammate 啟動指令的 POSIX shell，預設為 Git for Windows 的 `sh.exe` |
+| `HC_TMUX_STATE_DIR=<目錄>` | 狀態檔位置 |
+| `HC_BIN_PATH=<hc.exe 絕對路徑>` | 指定 hc，預設 `%LOCALAPPDATA%\Programs\herdr-core\hc.exe` |
+
+**相依**：Node.js 22 以上（`tmux.cmd` 以 `node` 執行，無 npm 套件、無建置步驟）、herdr-core（`hc`）、Git for Windows（`sh.exe`）、Claude Code 並啟用 agent teams（`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`）。
+
+**限制**
+
+- Claude Code 沒有為 tmux 模式的指令序列提供文件，這裡的對應來自對 2.1.333 的實際觀察。升級 Claude Code 後若 teammate 起不來，設 `HC_TMUX_LOG` 看是否出現 `unhandled` 的新指令。
+- 參數會經過 `cmd.exe`（`tmux.cmd` 的 `%*`）。`cmd` 會展開引號內的 `%名稱%`，所以專案路徑或 teammate 名稱含 `%` 時參數可能被改寫。
+- 只在 Windows 驗證過。
+
 ## 測試
 
 ```powershell
-node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model / config 與 my-files 預覽規則的單元測試
+node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model / config、my-files 預覽規則與 tmux-shim 的單元測試
 node --import ./tests/loader.mjs tests/ado-live.mjs <repo 路徑> [id]   # 對真實 ADO 專案唯讀實測
 herdr-app check herdr-app/mods/<name>                               # 載入檢查（Git Bash；PowerShell 見 scripts/common.ps1）
 ```
@@ -165,4 +208,5 @@ herdr-app check herdr-app/mods/<name>                               # 載入檢�
 - `my-files`、`my-tabs` 與 `my-layout` 修改自 [Herdr](https://github.com/herdrdev/herdr) 內建的 `files`、`tabs` mod 與 `main` layout；`claude-sessions`、`ado`、`file-actions` 中有少量輔助程式碼改寫自 Herdr 內建 mod。Herdr 以 Apache License 2.0 授權，全文見 [`licenses/herdr-Apache-2.0.txt`](licenses/herdr-Apache-2.0.txt)；修改處列於上方各節與各 `main.js` 開頭。
 - `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`collapse.svg`（`chevrons-down-up`）為 Lucide 圖示（ISC；兩個 chevron 衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
 - `my-files/icons/` 為 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.40.0 的部分圖示（MIT，授權在 `icons/LICENSE`）；`my-files/icons.js` 改寫自 [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) 的 file-explorer（Apache License 2.0）。
+- `tmux-shim` 為本 repo 作者自行撰寫，未複製 tmux、psmux 或 Claude Code 的程式碼。
 - 其餘內容為本 repo 作者自行撰寫，目前未附授權條款（公開 repo 未附授權即保留所有權利）。

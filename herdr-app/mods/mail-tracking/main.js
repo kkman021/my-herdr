@@ -5,7 +5,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { props, theme, checking, readTextFile, watchFolder } from "herdr";
 import {
-  FILTERS, normFolder, inside, parseIndex, parseDetail, parseBody, today, dueState, shortAt, ago,
+  FILTERS, SORTS, SORT_START_DESC, normFolder, inside, parseIndex, parseDetail, parseBody, today, dueState, shortAt, ago,
   waitingLabel, visibleItems, clock, counts, itemLink, eventsNewestFirst, kindLabel,
 } from "./model.js";
 import {
@@ -14,14 +14,19 @@ import {
 
 const FILTER_KEY = "mail-tracking.filters";
 const FILTER_LABEL = { all: "全部", me: "我方", them: "對方" };
+const SORT_LABEL = { default: "待辦優先", time: "時間", id: "編號" };
 /** Fallback refresh when the folder watch is not available or was reclaimed. */
 const POLL_MS = 60000;
 
 function loadFilters() {
   try {
     const f = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}");
-    return { waiting: FILTERS.includes(f.waiting) ? f.waiting : "all", includeClosed: f.includeClosed === true };
-  } catch { return { waiting: "all", includeClosed: false }; }
+    const sort = SORTS.includes(f.sort) ? f.sort : "default";
+    return {
+      waiting: FILTERS.includes(f.waiting) ? f.waiting : "all", includeClosed: f.includeClosed === true,
+      sort, desc: typeof f.desc === "boolean" ? f.desc : SORT_START_DESC[sort],
+    };
+  } catch { return { waiting: "all", includeClosed: false, sort: "default", desc: false }; }
 }
 function saveFilters(f) {
   try { localStorage.setItem(FILTER_KEY, JSON.stringify(f)); } catch { /* convenience only */ }
@@ -148,6 +153,8 @@ export default class MailTracking extends View {
     const toolbar = [
       ...FILTERS.map((w) => button(t, `mt-filter-${w}`, `${FILTER_LABEL[w]} ${n[w]}`, (cx) => this.setFilters({ waiting: w }, cx), { on: f.waiting === w })),
       button(t, "mt-closed", f.includeClosed ? `已結案 ${c.closed} ✓` : `已結案 ${c.closed}`, (cx) => this.setFilters({ includeClosed: !f.includeClosed }, cx), { on: f.includeClosed }),
+      div().w(1).h(16).mx(2).flex_none().bg(t.border),
+      ...SORTS.map((s) => this.sortButton(t, s)),
     ];
     const body = [];
     if (this.error) body.push(note(t, this.error, t.ansi1));
@@ -191,6 +198,18 @@ export default class MailTracking extends View {
       .on_click((_e, cx) => this.loadDetail(item.id, cx))
       .child(div().w(3).flex_none().rounded(2).bg(accent))
       .child(content);
+  }
+
+  /** A sort choice; picking the current time or id order again flips its direction. */
+  sortButton(t, sort) {
+    const f = this.filters, on = f.sort === sort;
+    const arrow = sort === "default" ? "" : ` ${(on ? f.desc : SORT_START_DESC[sort]) ? "↓" : "↑"}`;
+    const tip = sort === "default" ? "我方 → 對方，再依 priority、期限、最新往來"
+      : sort === "time" ? "依最後往來時間；再按一次反轉" : "依追蹤編號；再按一次反轉";
+    return button(t, `mt-sort-${sort}`, `${SORT_LABEL[sort]}${arrow}`, (cx) => {
+      if (on && sort !== "default") this.setFilters({ desc: !f.desc }, cx);
+      else this.setFilters({ sort, desc: SORT_START_DESC[sort] }, cx);
+    }, { on, tip });
   }
 
   /** One next action: who, what, and its due date when it has one. */

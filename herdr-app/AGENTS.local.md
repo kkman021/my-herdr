@@ -169,4 +169,7 @@
   chips, `main.js` the three views (list → detail → mail text via `TextView.markdown`).
 - Refresh: `watchFolder(folder)` loop (any batch re-reads the index and the open detail / body),
   a 60 s timer as fallback, and the title row's ↻ in every view.
-- Filters (`waiting`, `includeClosed`) are kept in the mod's `localStorage` as `mail-tracking.filters`.
+- Filters and order (`waiting`, `includeClosed`, `sort`, `desc`) are kept in the mod's `localStorage`
+  as `mail-tracking.filters`. `sort`: `default` (`defaultOrder`), `time` (`lastEventAt`, starts
+  newest first), `id` (`idNumber`, starts lowest first); picking the current time / id again flips
+  `desc`. Time and id sort everything shown, closed items included.

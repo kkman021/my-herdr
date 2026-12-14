@@ -3,12 +3,13 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 
 /** A clickable pill; `on` marks the selected one of a group. */
-export function button(t, id, label, onClick, { on = false } = {}) {
+export function button(t, id, label, onClick, { on = false, tip } = {}) {
   return h_flex().id(id).h(24).px(8).flex_none().items_center().rounded(6).text_size(12).cursor_pointer()
     .bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
     .border_1().border_color(t.border)
     .hover((s) => s.bg(t.hover))
     .on_click((_e, cx) => { cx.stop_propagation(); onClick(cx); })
+    .when(Boolean(tip), (el) => el.tooltip(tip))
     .child(label);
 }
 

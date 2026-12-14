@@ -2,6 +2,10 @@
 // No herdr or gpui-kit import, so node --test covers it.
 
 export const FILTERS = ["all", "me", "them"];
+/** List orders: "default" (who must act, then due date), "time" (last event), "id" (T-number). */
+export const SORTS = ["default", "time", "id"];
+/** The direction a sort starts in when picked: newest first for time, lowest number first for id. */
+export const SORT_START_DESC = { default: false, time: true, id: false };
 
 /** "C:\\a\\b" or "C:/a/b/" → "C:/a/b": one separator, no trailing one. */
 export function normFolder(folder) {
@@ -90,7 +94,7 @@ const WAITING_RANK = { me: 0, them: 1, none: 2 };
  * Active before closed; then waiting on me, on them, none; then priority; then the nearest
  * due date (none last); then the newest event first. Closed items newest close first.
  */
-export function sortItems(items) {
+function defaultOrder(items) {
   const cmp = (a, b) => {
     const ca = a.status === "closed", cb = b.status === "closed";
     if (ca !== cb) return ca ? 1 : -1;
@@ -109,10 +113,39 @@ export function sortItems(items) {
   return [...items].sort(cmp);
 }
 
-/** Items shown for a waiting filter ("all", "me", "them") and whether closed ones are included. */
-export function visibleItems(items, { waiting = "all", includeClosed = false } = {}) {
+/** "T-012" → 12; null when the id has no number. */
+export function idNumber(id) {
+  const m = /(\d+)\s*$/.exec(String(id ?? ""));
+  return m ? Number(m[1]) : null;
+}
+
+const byId = (a, b) => {
+  const na = idNumber(a.id), nb = idNumber(b.id);
+  if (na !== null && nb !== null && na !== nb) return na - nb;
+  return String(a.id).localeCompare(String(b.id));
+};
+
+/**
+ * Items in the chosen order. "time" and "id" are a plain sort over everything shown, closed items
+ * included, in `desc` or ascending order; an item without a last event goes last either way.
+ */
+export function sortItems(items, { sort = "default", desc = SORT_START_DESC[sort] ?? false } = {}) {
+  if (sort === "id") return [...items].sort((a, b) => (desc ? byId(b, a) : byId(a, b)));
+  if (sort === "time") {
+    return [...items].sort((a, b) => {
+      const ta = String(a.lastEventAt ?? ""), tb = String(b.lastEventAt ?? "");
+      if (!ta !== !tb) return ta ? -1 : 1;
+      const c = desc ? tb.localeCompare(ta) : ta.localeCompare(tb);
+      return c || byId(a, b);
+    });
+  }
+  return defaultOrder(items);
+}
+
+/** Items shown for a waiting filter ("all", "me", "them") and whether closed ones are included, in `sort` order. */
+export function visibleItems(items, { waiting = "all", includeClosed = false, sort = "default", desc } = {}) {
   return sortItems(items.filter((x) => (includeClosed || x.status !== "closed")
-    && (waiting === "all" || x.status === "closed" || x.waitingOn === waiting)));
+    && (waiting === "all" || x.status === "closed" || x.waitingOn === waiting)), { sort, desc });
 }
 
 /** Counts for the toolbar: active items in total and per waiting side. */

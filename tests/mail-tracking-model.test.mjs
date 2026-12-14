@@ -79,6 +79,32 @@ test("sortItems: active first; me, them, none; priority; nearest due; newest eve
   ]);
 });
 
+test("sortItems by id: numeric T-number, ascending or descending", () => {
+  const items = [{ id: "T-010" }, { id: "T-002" }, { id: "T-1000" }, { id: "T-001" }];
+  assert.deepEqual(m.sortItems(items, { sort: "id" }).map((x) => x.id), ["T-001", "T-002", "T-010", "T-1000"]);
+  assert.deepEqual(m.sortItems(items, { sort: "id", desc: true }).map((x) => x.id), ["T-1000", "T-010", "T-002", "T-001"]);
+  assert.equal(m.idNumber("T-012"), 12);
+  assert.equal(m.idNumber("x"), null);
+});
+
+test("sortItems by time: newest first by default, closed items mixed in, no event last", () => {
+  const items = [
+    { id: "T-001", status: "active", lastEventAt: "2026-12-09T12:06+08:00" },
+    { id: "T-002", status: "closed", lastEventAt: "2026-12-11T17:23+08:00" },
+    { id: "T-003", status: "active", lastEventAt: null },
+    { id: "T-004", status: "active", lastEventAt: "2026-12-05" },
+    { id: "T-005", status: "active", lastEventAt: "2026-12-09T12:06+08:00" },
+  ];
+  assert.deepEqual(m.sortItems(items, { sort: "time" }).map((x) => x.id), ["T-002", "T-001", "T-005", "T-004", "T-003"]);
+  assert.deepEqual(m.sortItems(items, { sort: "time", desc: false }).map((x) => x.id), ["T-004", "T-001", "T-005", "T-002", "T-003"]);
+});
+
+test("visibleItems passes the sort through", () => {
+  const items = [{ id: "T-002", status: "active", waitingOn: "them" }, { id: "T-001", status: "active", waitingOn: "them" }, { id: "T-003", status: "active", waitingOn: "me" }];
+  assert.deepEqual(m.visibleItems(items, { sort: "id" }).map((x) => x.id), ["T-001", "T-002", "T-003"]);
+  assert.deepEqual(m.visibleItems(items).map((x) => x.id), ["T-003", "T-002", "T-001"]);
+});
+
 test("visibleItems and counts: waiting filter keeps closed items only when included", () => {
   const items = [
     { id: "a", status: "active", waitingOn: "me" },

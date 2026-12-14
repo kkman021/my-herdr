@@ -1,9 +1,10 @@
 // Mail Tracking panel: the items of a tracking folder (index.json, items/<id>.json,
 // bodies/<id>/*.md), as cards; a card opens its details and timeline, an event its stored mail text.
-// props.folder: the tracking folder (the one holding index.json).
+// The folder format is in FORMAT.md beside this file; example/ is a folder in that format.
+// Folder: the one picked in the panel's settings (localStorage), else props.folder from the layout.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { props, theme, checking, readTextFile, watchFolder } from "herdr";
+import { props, theme, checking, readTextFile, watchFolder, pickFolder, appHome } from "herdr";
 import {
   FILTERS, SORTS, SORT_START_DESC, normFolder, inside, parseIndex, parseDetail, parseBody, today, dueState, shortAt, ago,
   waitingLabel, visibleItems, clock, counts, itemLink, eventsNewestFirst, kindLabel,
@@ -13,6 +14,9 @@ import {
 } from "./ui.js";
 
 const FILTER_KEY = "mail-tracking.filters";
+const FOLDER_KEY = "mail-tracking.folder";
+/** This mod's folder in the Herdr home: FORMAT.md and example/ ship with it. */
+const modDir = () => `${normFolder(appHome())}/mods/mail-tracking`;
 const FILTER_LABEL = { all: "全部", me: "我方", them: "對方" };
 const SORT_LABEL = { default: "待辦優先", time: "時間", id: "編號" };
 /** Fallback refresh when the folder watch is not available or was reclaimed. */
@@ -32,28 +36,75 @@ function saveFilters(f) {
   try { localStorage.setItem(FILTER_KEY, JSON.stringify(f)); } catch { /* convenience only */ }
 }
 
+/** The folder picked in settings, or "" when none was picked. */
+function storedFolder() {
+  try { return normFolder(localStorage.getItem(FOLDER_KEY) ?? ""); } catch { return ""; }
+}
+function storeFolder(folder) {
+  try {
+    if (folder) localStorage.setItem(FOLDER_KEY, folder);
+    else localStorage.removeItem(FOLDER_KEY);
+  } catch { /* the folder then lasts until the mod reloads */ }
+}
+
 export default class MailTracking extends View {
   init(_props, cx) {
-    this.folder = normFolder(props()?.folder);
     this.filters = loadFilters();
+    this.page = null;   // null (the tracking views), "settings" or "format"
+    this.format = null; // { status, text?, error? } of FORMAT.md
+    this.gen = 0;
+    this.watching = null; // the pending FolderWatch of the shown folder
+    this.layoutFolder = normFolder(props()?.folder);
+    if (checking()) { this.useFolder(storedFolder() || this.layoutFolder, null); return; }
+    this.useFolder(storedFolder() || this.layoutFolder, cx);
+    cx.timer.every(POLL_MS, (cx) => { if (this.folder) this.reload(cx, { quiet: true }); });
+  }
+
+  /** Where the shown folder comes from: "picked" (settings), "layout" (props.folder) or null. */
+  folderSource() {
+    if (!this.folder) return null;
+    return storedFolder() === this.folder ? "picked" : "layout";
+  }
+
+  /** Shows `folder` from scratch: clears what the old folder showed, then loads and watches it. */
+  useFolder(folder, cx) {
+    this.folder = normFolder(folder);
     this.items = []; this.updatedOn = null; this.loadedAt = null; this.status = "idle"; this.error = null; this.notice = null;
     this.detail = null; // { id, status, data?, error? }
     this.body = null;   // { id, event, status, meta?, text?, error? }
-    this.gen = 0;
-    if (checking() || !this.folder) return;
+    this.gen++;
+    this.watching?.cancel(); this.watching = null;
+    if (!cx || !this.folder) return;
     this.reload(cx);
     this.watch(cx);
-    cx.timer.every(POLL_MS, (cx) => this.reload(cx, { quiet: true }));
   }
 
-  /** Reloads on any change under the folder; a failed watch leaves the timer to do it. */
+  /** Saves the folder chosen in settings ("" forgets it and falls back to the layout's). */
+  setFolder(folder, cx) {
+    storeFolder(normFolder(folder));
+    this.useFolder(normFolder(folder) || this.layoutFolder, cx);
+    this.page = this.folder ? null : "settings";
+    cx.notify();
+  }
+
+  choose(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const folder = await pickFolder({ prompt: "使用此資料夾" });
+        if (folder) this.setFolder(folder, cx);
+      } catch (e) { this.notice = `無法開啟資料夾選擇視窗：${errorText(e)}`; cx.notify(); }
+    });
+  }
+
+  /** Reloads on any change under the folder until another folder is shown; a failed watch leaves the timer to do it. */
   watch(cx) {
     const folder = this.folder;
     cx.spawn(async (cx) => {
       try {
-        for (;;) {
-          const paths = await watchFolder(folder);
-          if (paths.length) this.reload(cx, { quiet: true });
+        while (this.folder === folder) {
+          this.watching = watchFolder(folder);
+          const paths = await this.watching;
+          if (paths.length && this.folder === folder) this.reload(cx, { quiet: true });
         }
       } catch { /* the poll timer keeps the panel current */ }
     });
@@ -61,6 +112,7 @@ export default class MailTracking extends View {
 
   /** Re-reads the index, and the open item and body, so a change on disk shows wherever you are. */
   reload(cx, { quiet = false } = {}) {
+    if (!this.folder) return;
     const gen = ++this.gen;
     if (!quiet) { this.status = "loading"; cx.notify(); }
     cx.spawn(async (cx) => {
@@ -129,6 +181,28 @@ export default class MailTracking extends View {
     return iconButton(t, "mt-reload", this.status === "loading" ? "…" : "↻", "重新整理", (cx) => this.reload(cx));
   }
 
+  settingsButton(t) {
+    return iconButton(t, "mt-settings", "⚙", "設定資料夾", (cx) => { this.page = "settings"; cx.notify(); });
+  }
+
+  showFormat(cx) {
+    this.page = "format";
+    const format = { status: "loading" };
+    this.format = format;
+    cx.notify();
+    const path = `${modDir()}/FORMAT.md`;
+    cx.spawn(async (cx) => {
+      let next;
+      try {
+        const text = await readTextFile(path);
+        next = text === null ? { status: "error", error: `${path} not found` } : { status: "ok", text };
+      } catch (e) { next = { status: "error", error: errorText(e) }; }
+      if (this.format !== format) return;
+      this.format = next;
+      cx.notify();
+    });
+  }
+
   open(url, cx) {
     try { cx.open_url(url); this.notice = null; }
     catch (e) { this.notice = `Cannot open ${url}: ${errorText(e)}`; }
@@ -137,9 +211,8 @@ export default class MailTracking extends View {
 
   render(_cx) {
     const t = theme();
-    if (!this.folder) {
-      return frame(t, { id: "mt", view: "setup", title: "Mail Tracking", body: [note(t, "No tracking folder: set props.folder on this block in the layout (the folder that holds index.json).", t.ansi3)] });
-    }
+    if (this.page === "format") return this.renderFormat(t);
+    if (this.page === "settings" || !this.folder) return this.renderSettings(t);
     if (this.body) return this.renderBody(t);
     if (this.detail) return this.renderDetail(t);
     return this.renderList(t);
@@ -157,14 +230,19 @@ export default class MailTracking extends View {
       ...SORTS.map((s) => this.sortButton(t, s)),
     ];
     const body = [];
-    if (this.error) body.push(note(t, this.error, t.ansi1));
+    if (this.error) {
+      body.push(note(t, this.error, t.ansi1));
+      body.push(h_flex().w_full().gap(6).px(4)
+        .child(button(t, "mt-error-settings", "設定資料夾", (cx) => { this.page = "settings"; cx.notify(); }))
+        .child(button(t, "mt-error-format", "格式說明", (cx) => this.showFormat(cx))));
+    }
     const now = today();
     const shown = visibleItems(this.items, f);
     if (this.status === "ok" && shown.length === 0) body.push(note(t, "沒有符合條件的追蹤項目。"));
     if (this.status === "loading" && this.items.length === 0) body.push(note(t, "載入中…"));
     for (const item of shown) body.push(this.card(t, item, now));
     return frame(t, {
-      id: "mt", view: "list", title: "Mail Tracking", actions: [this.refreshButton(t)],
+      id: "mt", view: "list", title: "Mail Tracking", actions: [this.settingsButton(t), this.refreshButton(t)],
       right: [this.updatedOn && `資料 ${this.updatedOn}`, this.loadedAt && `讀取 ${clock(this.loadedAt)}`].filter(Boolean).join(" · "),
       toolbar, notice: this.notice, body,
     });
@@ -334,6 +412,55 @@ export default class MailTracking extends View {
     return frame(t, {
       id: "mt", view: `body-${b.id}-${e.index ?? e.body}`, title: `${b.id} · ${e.from ?? ""}`, right: shortAt(e.at), actions: [this.refreshButton(t)],
       onBack: (cx) => { this.body = null; cx.notify(); },
+      body,
+    });
+  }
+
+  // ---- settings and format ----------------------------------------------------------------
+
+  renderSettings(t) {
+    const source = this.folderSource(), stored = storedFolder();
+    const example = `${modDir()}/example`;
+    const body = [
+      section(t, "追蹤資料夾", box(t, v_flex().w_full().gap(4)
+        .child(div().w_full().text_size(12.5).text_color(this.folder ? t.foreground : t.ansi3).child(this.folder || "尚未設定"))
+        .child(div().w_full().text_size(11.5).text_color(t.dim).child(
+          source === "picked" ? "自行指定（存在本機，Herdr 重啟後保留）"
+            : source === "layout" ? "來自 layout 區塊的 props.folder"
+              : "選一個含有 index.json 的資料夾")))),
+      h_flex().w_full().flex_wrap().gap(6)
+        .child(button(t, "mt-pick", "選擇資料夾…", (cx) => this.choose(cx), { on: true }))
+        .child(button(t, "mt-example", "使用範例資料夾", (cx) => this.setFolder(example, cx), { tip: example }))
+        .when(Boolean(stored), (el) => el.child(button(t, "mt-forget", this.layoutFolder ? "改用 layout 設定" : "清除", (cx) => this.setFolder("", cx),
+          { tip: this.layoutFolder || "忘記自行指定的資料夾" }))),
+    ];
+    if (this.folder && this.status === "error") body.push(note(t, this.error, t.ansi1));
+    if (this.folder && this.status === "ok") body.push(note(t, `讀到 ${this.items.length} 個追蹤項目。`, t.ansi2));
+    body.push(section(t, "資料夾格式", v_flex().w_full().gap(6)
+      .child(paragraph(t, [
+        "<資料夾>/",
+        "  index.json              追蹤項目列表（卡片的內容）",
+        "  items/<id>.json         每個項目的明細與事件時間軸",
+        "  bodies/<id>/<檔名>.md   每封信的原文（事件的 body 指向這裡）",
+      ].join("\n"), { color: t.muted }))
+      .child(paragraph(t, "這些檔案由你自己的流程產生（例如請 Claude Code 依格式整理信件），本面板只讀不寫。欄位定義見格式說明；範例資料夾是一份可直接參考的完整樣本。", { color: t.muted }))
+      .child(h_flex().gap(6).child(button(t, "mt-format", "格式說明", (cx) => this.showFormat(cx))))));
+    return frame(t, {
+      id: "mt", view: "settings", title: "設定",
+      onBack: this.folder ? (cx) => { this.page = null; cx.notify(); } : undefined,
+      notice: this.notice, body,
+    });
+  }
+
+  renderFormat(t) {
+    const f = this.format ?? { status: "loading" };
+    const body = [];
+    if (f.status === "loading") body.push(note(t, "載入中…"));
+    if (f.status === "error") body.push(note(t, f.error, t.ansi1));
+    if (f.text !== undefined) body.push(div().w_full().px(4).child(TextView.markdown("mt-format-text", f.text).selectable(true)));
+    return frame(t, {
+      id: "mt", view: "format", title: "格式說明", right: "FORMAT.md",
+      onBack: (cx) => { this.page = this.folder && this.status !== "error" ? null : "settings"; cx.notify(); },
       body,
     });
   }

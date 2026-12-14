@@ -54,7 +54,7 @@ herdr-app do layout.switch --name my-layout
 
 - 左側欄 `sidebar-lists`：`spaces` → `agents` → `claude-sessions`（固定 136px）。
 - 上方 tab 列：`my-tabs`（取代內建 `tabs`）。
-- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）、`mail-tracking`（`mail-tracking`，`{"folder":"C:/Works/MailHandle/Tracking"}`）。
+- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）、`mail-tracking`（`mail-tracking`，不帶 props，資料夾在面板內設定）。
 - 其餘區塊（`workspace-chrome`、`pane`、`workspace-status` 等）沿用內建 mod。
 
 **相依**：本 repo 的 `my-tabs`、`my-files`、`file-actions`、`ado`、`claude-sessions`、`mail-tracking`，以及 Herdr 內建的 `workspace-chrome`、`spaces`、`agents`、`pane`、`changes`、`workspace-status`。
@@ -113,7 +113,20 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 ## mail-tracking
 
-右側面板，顯示信件追蹤資料夾的內容。資料夾由 layout 區塊的 props 指定：`{ "folder": "C:/Works/MailHandle/Tracking" }`（放 `index.json` 的那一層；換電腦或換位置時改 `my-layout.json`）。資料格式由 MailHandle repo 的 `mail-trace` skill 與 `Tracking/check.py` 定義，本 mod 只讀不寫。
+右側面板，顯示一個「追蹤資料夾」的內容。本 mod 只讀不寫，資料要由你自己的流程產生（例如請 Claude Code 讀信後依格式整理）。
+
+**資料格式**：見 [`herdr-app/mods/mail-tracking/FORMAT.md`](herdr-app/mods/mail-tracking/FORMAT.md)：
+- 資料夾結構：`index.json`（項目列表）、`items/<id>.json`（明細與事件）、`bodies/<id>/*.md`（信件原文，可省略）。
+- 每個欄位是否必填、型別、在面板上的用途，以及產生資料後的檢查清單。
+- [`example/`](herdr-app/mods/mail-tracking/example) 是一份虛構的完整範例（3 個項目：我方處理、等待對方、已結案），`tests/mail-tracking-model.test.mjs` 會檢查它符合 FORMAT.md 的檢查清單。
+- 面板內也看得到：設定頁的 **格式說明** 直接顯示 FORMAT.md。
+
+**設定資料夾**（標題列 ⚙，或尚未設定時自動出現）：
+- **選擇資料夾…**：系統的資料夾選擇視窗，選放 `index.json` 的那一層。存在 mod 的 `localStorage`（`mail-tracking.folder`），Herdr 重啟後保留，只在這台電腦有效。
+- **使用範例資料夾**：指向部署後的 `~/.config/herdr-app/mods/mail-tracking/example`，先看效果用。
+- **清除** / **改用 layout 設定**：忘記自行指定的資料夾。
+- layout 作者也可以在區塊上加 `"props": { "folder": "<路徑>" }` 當預設值；面板內指定的資料夾優先。
+- 讀不到 `index.json` 時，列表顯示錯誤與 **設定資料夾**、**格式說明** 兩個按鈕。
 
 **列表**
 - 每個項目一張卡片：左側色條與標籤表示等待哪一方（黃：我方處理，藍：等待對方，灰：已結案）、到期標籤（逾期 / 今天到期為紅，3 天內為黃）、priority、最後一封信的寄件人與距今天數、`↗` 開啟 Outlook 信件串（ado 來源開啟 work item）。
@@ -132,7 +145,7 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 **更新**：監看資料夾（`watchFolder`），檔案一變就重讀 index 與目前開著的明細、原文；另每 60 秒重讀一次作為備援。
 
-**它會做的事**：只讀取 `folder` 下的 `index.json`、`items/<id>.json`、`bodies/...`（事件的 `body` 路徑必須是資料夾內的相對路徑，含 `..` 或絕對路徑的一律拒絕）；`↗` 以系統瀏覽器開啟 https 連結。不寫入任何檔案、不連網路。
+**它會做的事**：只讀取追蹤資料夾下的 `index.json`、`items/<id>.json`、`bodies/...`，以及本 mod 的 `FORMAT.md`（事件的 `body` 路徑必須是資料夾內的相對路徑，含 `..` 或絕對路徑的一律拒絕）；`↗` 以系統瀏覽器開啟 https 連結。不寫入任何檔案、不連網路。
 
 **相依**：`my-layout` 的 `panel-body` 區塊與 `my-tabs` 的 Mail 按鈕（`mod.json` 是 `"place": "none"`）。
 

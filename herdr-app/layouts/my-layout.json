@@ -172,8 +172,7 @@
                       "id": "mail-tracking",
                       "type": "block",
                       "content": {
-                        "mod": "mail-tracking",
-                        "props": { "folder": "C:/Works/MailHandle/Tracking" }
+                        "mod": "mail-tracking"
                       }
                     }
                   ],

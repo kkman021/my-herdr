@@ -1,0 +1,90 @@
+{
+  "updatedOn": "2026-12-14",
+  "items": [
+    {
+      "id": "T-001",
+      "source": "mail",
+      "status": "active",
+      "title": "Re: Build server migration",
+      "summary": "Alice 確認新機器已就緒，請我方在 12-18 前提供要搬移的 pipeline 清單；Bob 詢問是否需要保留舊機器一週。",
+      "goal": "把團隊的 CI build server 搬到新機器，並在舊機器下線前完成驗證",
+      "counterparts": [
+        { "name": "Alice.Chen", "role": "IT Infra" },
+        { "name": "Bob.Lin", "role": "Release owner" }
+      ],
+      "waitingOn": "me",
+      "nextActions": [
+        { "owner": "Sam.Lee", "action": "整理要搬移的 pipeline 清單寄給 Alice", "dueOn": "2026-12-18" },
+        { "owner": "Sam.Lee", "action": "回覆 Bob：舊機器是否保留一週", "dueOn": null }
+      ],
+      "dueOn": "2026-12-18",
+      "dueNote": "Alice 要求的清單期限",
+      "priority": "high",
+      "tags": ["CI", "Infra"],
+      "nextCheckOn": null,
+      "lastCheckedOn": "2026-12-14",
+      "lastEventAt": "2026-12-12T16:20+08:00",
+      "lastEventFrom": "Bob.Lin",
+      "eventCount": 3,
+      "closed": null,
+      "mail": {
+        "subject": "Re: Build server migration",
+        "link": "https://outlook.office.com/mail/",
+        "folder": "Inbox",
+        "pendingDraft": { "savedAt": "2026-12-13T09:10+08:00", "to": "Alice.Chen", "summary": "pipeline 清單初稿，尚缺 nightly job 的資料" }
+      }
+    },
+    {
+      "id": "T-002",
+      "source": "mail",
+      "status": "active",
+      "title": "License renewal quote",
+      "summary": "已寄出續約數量，等待廠商報價。",
+      "goal": "取得 2027 年的授權續約報價並送簽",
+      "counterparts": [
+        { "name": "Carol.Wu", "role": "Vendor sales" }
+      ],
+      "waitingOn": "them",
+      "nextActions": [
+        { "owner": "Carol.Wu", "action": "提供 2027 續約報價", "dueOn": "2026-12-20" }
+      ],
+      "dueOn": null,
+      "dueNote": "",
+      "priority": null,
+      "tags": ["License"],
+      "nextCheckOn": "2026-12-20",
+      "lastCheckedOn": "2026-12-14",
+      "lastEventAt": "2026-12-10T11:05+08:00",
+      "lastEventFrom": "Sam.Lee",
+      "eventCount": 2,
+      "closed": null,
+      "mail": {
+        "subject": "License renewal quote",
+        "link": "https://outlook.office.com/mail/",
+        "folder": "Vendors",
+        "pendingDraft": null
+      }
+    },
+    {
+      "id": "T-003",
+      "source": "manual",
+      "status": "closed",
+      "title": "Team offsite venue",
+      "summary": "場地已訂好。",
+      "goal": "預訂 Q1 團隊外訓場地",
+      "counterparts": [],
+      "waitingOn": "none",
+      "nextActions": [],
+      "dueOn": null,
+      "dueNote": "",
+      "priority": null,
+      "tags": ["Team"],
+      "nextCheckOn": null,
+      "lastCheckedOn": "2026-12-05",
+      "lastEventAt": "2026-12-05",
+      "lastEventFrom": "Sam.Lee",
+      "eventCount": 1,
+      "closed": { "on": "2026-12-05", "reason": "場地已確認並付訂金" }
+    }
+  ]
+}

@@ -137,3 +137,24 @@ test("eventsNewestFirst: by time, stored order breaks ties, index kept", () => {
   const ev = [{ at: "2026-12-02T14:49+08:00" }, { at: "2026-12-04" }, { at: "2026-12-04" }, { at: "2026-12-03T09:00+08:00" }];
   assert.deepEqual(m.eventsNewestFirst(ev).map((e) => e.index), [2, 1, 3, 0]);
 });
+
+test("example/ follows FORMAT.md's checklist: items with ids, an item file each, bodies inside and present, last event matches", async () => {
+  const { readFile, access } = await import("node:fs/promises");
+  const dir = path.join(MOD, "example");
+  const { items } = m.parseIndex(await readFile(path.join(dir, "index.json"), "utf8"));
+  assert.ok(items.length > 0);
+  for (const item of items) {
+    const detail = m.parseDetail(await readFile(path.join(dir, "items", `${item.id}.json`), "utf8"));
+    assert.equal(detail.id, item.id);
+    for (const e of detail.events) {
+      if (e.body === null) continue;
+      const p = m.inside(dir, e.body);
+      assert.ok(p, `${item.id}: body path refused: ${e.body}`);
+      await access(p);
+      assert.ok(m.parseBody(await readFile(p, "utf8")).meta.length > 0, `${e.body}: no front matter`);
+    }
+    const newest = m.eventsNewestFirst(detail.events)[0];
+    assert.equal(item.lastEventAt, newest.at, `${item.id}: lastEventAt`);
+    assert.equal(item.lastEventFrom, newest.from, `${item.id}: lastEventFrom`);
+  }
+});

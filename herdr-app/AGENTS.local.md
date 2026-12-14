@@ -159,8 +159,16 @@
   `mail-trace` skill: `index.json` (cards), `items/<id>.json` (detail, events), `bodies/<id>/*.md`
   (mail text with a `---` front matter). Read only; the format's rules live in that repository's
   `Tracking/check.py`.
-- The folder is the layout prop: `my-layout` `panel-body` child `mail-tracking`,
-  `{ "folder": "C:/Works/MailHandle/Tracking" }`. No prop: the panel says so.
+- The folder is picked in the panel (⚙ → settings page, `pickFolder`) and kept in the mod's
+  `localStorage` as `mail-tracking.folder`; `props.folder` on the layout block is the fallback.
+  `my-layout` passes no props (a machine path does not belong in the shared layout). No folder:
+  the settings page shows instead of the list. Changing folder cancels the old `watchFolder`
+  (`this.watching`) and the watch loop stops when `this.folder` changes.
+- `FORMAT.md` (the folder format, field by field, as the panel uses it) and `example/` (a fictional
+  folder in that format) ship in the mod folder; the settings page renders FORMAT.md from
+  `appHome()/mods/mail-tracking/` and offers `example/` as a folder. When the panel starts reading a
+  new field, document it in FORMAT.md and use it in `example/`; the example test checks FORMAT.md's
+  checklist against `example/`.
 - `my-tabs` has the Mail button (`mods/mail-tracking/mail.svg`, Lucide `mail`) and `mail-tracking`
   in `enabled`. When Herdr updates `tabs`, re-apply it with the Work Items / PRs lines.
 - Files: `model.js` pure rules (tested in `tests/mail-tracking-model.test.mjs`): `inside()` refuses

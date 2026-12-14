@@ -1,0 +1,25 @@
+{
+  "id": "T-002",
+  "source": "mail",
+  "initiator": "Sam.Lee",
+  "cc": [],
+  "startedOn": "2026-12-03",
+  "joinedOn": "2026-12-03",
+  "background": "",
+  "events": [
+    {
+      "at": "2026-12-03T09:40+08:00",
+      "from": "Sam.Lee",
+      "kind": "sent",
+      "summary": "詢問 2027 續約流程",
+      "body": "bodies/T-002/2026-12-03T0940_Sam-Lee.md"
+    },
+    {
+      "at": "2026-12-10T11:05+08:00",
+      "from": "Sam.Lee",
+      "kind": "sent",
+      "summary": "提供續約數量（25 seats），請廠商報價",
+      "body": null
+    }
+  ]
+}

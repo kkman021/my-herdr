@@ -1,0 +1,32 @@
+{
+  "id": "T-001",
+  "source": "mail",
+  "initiator": "Alice.Chen",
+  "cc": ["Bob.Lin", "Infra Team"],
+  "startedOn": "2026-12-08",
+  "joinedOn": "2026-12-08",
+  "background": "舊 build server 的保固 12 月底到期，IT 已準備新機器。",
+  "events": [
+    {
+      "at": "2026-12-08T10:00+08:00",
+      "from": "Alice.Chen",
+      "kind": "received",
+      "summary": "通知新 build server 已就緒，請各團隊規劃搬移",
+      "body": "bodies/T-001/2026-12-08T1000_Alice-Chen.md"
+    },
+    {
+      "at": "2026-12-09T14:30+08:00",
+      "from": "Sam.Lee",
+      "kind": "sent",
+      "summary": "回覆會在 12-18 前提供 pipeline 清單",
+      "body": "bodies/T-001/2026-12-09T1430_Sam-Lee.md"
+    },
+    {
+      "at": "2026-12-12T16:20+08:00",
+      "from": "Bob.Lin",
+      "kind": "received",
+      "summary": "詢問舊機器是否需要保留一週作為備援",
+      "body": null
+    }
+  ]
+}

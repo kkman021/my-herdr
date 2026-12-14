@@ -1,0 +1,12 @@
+{
+  "id": "T-003",
+  "source": "manual",
+  "initiator": "Sam.Lee",
+  "cc": [],
+  "startedOn": "2026-12-01",
+  "joinedOn": "2026-12-01",
+  "background": "",
+  "events": [
+    { "at": "2026-12-05", "from": "Sam.Lee", "kind": "note", "summary": "已付訂金，場地確認", "body": null }
+  ]
+}

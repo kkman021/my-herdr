@@ -167,6 +167,14 @@
                         "mod": "ado",
                         "props": { "view": "pull-requests" }
                       }
+                    },
+                    {
+                      "id": "mail-tracking",
+                      "type": "block",
+                      "content": {
+                        "mod": "mail-tracking",
+                        "props": { "folder": "C:/Works/MailHandle/Tracking" }
+                      }
                     }
                   ],
                   "active": "files"

@@ -1,15 +1,16 @@
 # my-herdr
 
-個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、五個 mod 與設定。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
+個人的 [Herdr](https://herdr.dev) 桌面版（herdr-app）自訂內容：一個 layout、六個 mod 與設定。`herdr-app/` 的結構與 Herdr home（`~/.config/herdr-app`）相同，部署就是把它複製過去。
 
 | 項目 | 類型 | 一句話 |
 |---|---|---|
-| [`my-layout`](#my-layout) | layout | 以內建 `main` 為底，加上 Claude Sessions 側欄區塊與 Work Items / PRs 面板 |
+| [`my-layout`](#my-layout) | layout | 以內建 `main` 為底，加上 Claude Sessions 側欄區塊與 Work Items / PRs / Mail 面板 |
 | [`ado`](#ado) | mod（自建） | Azure DevOps 的 Work Items 與 Pull Requests 兩個面板，含 Claude Go |
 | [`claude-sessions`](#claude-sessions) | mod（自建） | 目前專案的 Claude Code sessions，點一下切過去或 resume |
 | [`file-actions`](#file-actions) | mod（自建） | Files 面板的右鍵選單（在檔案總管中顯示、以 VS Code 開啟） |
+| [`mail-tracking`](#mail-tracking) | mod（自建） | 信件追蹤資料夾（`index.json`、`items/`、`bodies/`）的卡片列表、明細時間軸與原文 |
 | [`my-files`](#my-files) | mod（clone 自 `files` 0.1.18） | 內建 Files 面板加上檔案類型圖示、git 狀態顏色、右鍵選單、Markdown 渲染預覽與編輯存檔 |
-| [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs 面板按鈕 |
+| [`my-tabs`](#my-tabs) | mod（clone 自 `tabs` 0.1.18） | 內建 tab 列加上 Work Items、PRs、Mail 面板按鈕 |
 | `settings.json` | 設定 | 字型 Source Code Pro、深色、關閉 telemetry |
 
 ## 安裝
@@ -53,10 +54,10 @@ herdr-app do layout.switch --name my-layout
 
 - 左側欄 `sidebar-lists`：`spaces` → `agents` → `claude-sessions`（固定 136px）。
 - 上方 tab 列：`my-tabs`（取代內建 `tabs`）。
-- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）。
+- 右側面板 stack `panel-body`：`files`（`my-files`）、`changes`（內建）、`ado-work-items`（`ado`，`{"view":"work-items"}`）、`ado-pull-requests`（`ado`，`{"view":"pull-requests"}`）、`mail-tracking`（`mail-tracking`，`{"folder":"C:/Works/MailHandle/Tracking"}`）。
 - 其餘區塊（`workspace-chrome`、`pane`、`workspace-status` 等）沿用內建 mod。
 
-**相依**：本 repo 的 `my-tabs`、`my-files`、`file-actions`、`ado`、`claude-sessions`，以及 Herdr 內建的 `workspace-chrome`、`spaces`、`agents`、`pane`、`changes`、`workspace-status`。
+**相依**：本 repo 的 `my-tabs`、`my-files`、`file-actions`、`ado`、`claude-sessions`、`mail-tracking`，以及 Herdr 內建的 `workspace-chrome`、`spaces`、`agents`、`pane`、`changes`、`workspace-status`。
 
 ## ado
 
@@ -110,6 +111,27 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 
 **相依**：`my-files`（唯一的開啟者）；兩個動作都只在 Windows、本機 space 出現。VS Code 需已安裝：以 `powershell` 找 PATH 上的 `code.cmd`，再退而找 `%LOCALAPPDATA%\Programs\Microsoft VS Code`、`%ProgramFiles%\Microsoft VS Code`，以 `Start-Process` 啟動其中的 `Code.exe`。
 
+## mail-tracking
+
+右側面板，顯示信件追蹤資料夾的內容。資料夾由 layout 區塊的 props 指定：`{ "folder": "C:/Works/MailHandle/Tracking" }`（放 `index.json` 的那一層；換電腦或換位置時改 `my-layout.json`）。資料格式由 MailHandle repo 的 `mail-trace` skill 與 `Tracking/check.py` 定義，本 mod 只讀不寫。
+
+**列表**
+- 每個項目一張卡片：左側色條與標籤表示等待哪一方（黃：我方處理，藍：等待對方，灰：已結案）、到期標籤（逾期 / 今天到期為紅，3 天內為黃）、priority、最後一封信的寄件人與距今天數、`↗` 開啟 Outlook 信件串（ado 來源開啟 work item）。
+- 內容：標題、summary、最多 3 筆下一步（`owner：action`，有期限時顯示）、tags。
+- 排序：進行中在前；我方 → 對方 → 無；priority；期限近的在前（無期限在後）；最新事件在前。已結案依結案日新到舊。
+- 工具列：**全部 / 我方 / 對方**（附數量）篩選、**已結案** 切換是否顯示結案項目。篩選條件保存在本機。
+- 標題列右側：index 的 `updatedOn` 與最後讀取時間，以及 **↻**（重新整理；列表、明細、原文三個畫面都有，會一併重讀目前開著的明細與原文）。
+
+**明細**（點卡片）
+- 狀態標籤、標題、summary、期限說明（`dueNote`）、未寄出的草稿（`mail.pendingDraft`）、全部下一步、目標、背景、相關人員（counterparts、發起人、Cc）、開始／加入／上次檢查日期。
+- 時間軸：事件新到舊，圓點顏色依類型（寄出綠、收到藍、自動回覆灰）。有原文的事件右側顯示「原文 →」，點下去看該封信：上方為 front matter（at、from、to、cc、subject …），下方以 Markdown 渲染內文，可選取複製。
+
+**更新**：監看資料夾（`watchFolder`），檔案一變就重讀 index 與目前開著的明細、原文；另每 60 秒重讀一次作為備援。
+
+**它會做的事**：只讀取 `folder` 下的 `index.json`、`items/<id>.json`、`bodies/...`（事件的 `body` 路徑必須是資料夾內的相對路徑，含 `..` 或絕對路徑的一律拒絕）；`↗` 以系統瀏覽器開啟 https 連結。不寫入任何檔案、不連網路。
+
+**相依**：`my-layout` 的 `panel-body` 區塊與 `my-tabs` 的 Mail 按鈕（`mod.json` 是 `"place": "none"`）。
+
 ## my-files
 
 內建 `files` 0.1.18 的 clone，改動：
@@ -146,16 +168,16 @@ Azure DevOps 面板，跟隨焦點 terminal 的資料夾，往上（最多 16 �
 ## my-tabs
 
 內建 `tabs` 0.1.18 的 clone，改動：
-- 在 Files / Changes 後加上 **Work Items**、**PRs** 兩個面板按鈕（`layout.select` `panel-body` 對應區塊 + `layout.show panel`；再按一次收起）。
-- 把 `ado-work-items`、`ado-pull-requests` 加入 `enabled`，讓各 space 的面板記憶能還原它們。
+- 在 Files / Changes 後加上 **Work Items**、**PRs**、**Mail** 三個面板按鈕（`layout.select` `panel-body` 對應區塊 + `layout.show panel`；再按一次收起）。
+- 把 `ado-work-items`、`ado-pull-requests`、`mail-tracking` 加入 `enabled`，讓各 space 的面板記憶能還原它們。
 - 視窗按鈕圖示路徑改為 `mods/my-tabs/...`。
 
-**相依**：`ado`（按鈕圖示 `mods/ado/board.svg`、`mods/ado/pull-request.svg`）與 `my-layout` 的 `panel`、`panel-body` 節點；Herdr 內建的 `menu`、`new-menu` mod 與 `mods/files/file.svg`、`mods/changes/changes.svg`、`mods/pane/close.svg` 圖示。
+**相依**：`ado`（按鈕圖示 `mods/ado/board.svg`、`mods/ado/pull-request.svg`）、`mail-tracking`（`mods/mail-tracking/mail.svg`）與 `my-layout` 的 `panel`、`panel-body` 節點；Herdr 內建的 `menu`、`new-menu` mod 與 `mods/files/file.svg`、`mods/changes/changes.svg`、`mods/pane/close.svg` 圖示。
 
 ## 測試
 
 ```powershell
-node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model / config 與 my-files 預覽規則的單元測試
+node --import ./tests/loader.mjs --test "tests/*.test.mjs"           # ado 的 model / config、my-files 預覽規則與 mail-tracking model 的單元測試
 node --import ./tests/loader.mjs tests/ado-live.mjs <repo 路徑> [id]   # 對真實 ADO 專案唯讀實測
 herdr-app check herdr-app/mods/<name>                               # 載入檢查（Git Bash；PowerShell 見 scripts/common.ps1）
 ```
@@ -163,6 +185,6 @@ herdr-app check herdr-app/mods/<name>                               # 載入檢�
 ## 授權
 
 - `my-files`、`my-tabs` 與 `my-layout` 修改自 [Herdr](https://github.com/herdrdev/herdr) 內建的 `files`、`tabs` mod 與 `main` layout；`claude-sessions`、`ado`、`file-actions` 中有少量輔助程式碼改寫自 Herdr 內建 mod。Herdr 以 Apache License 2.0 授權，全文見 [`licenses/herdr-Apache-2.0.txt`](licenses/herdr-Apache-2.0.txt)；修改處列於上方各節與各 `main.js` 開頭。
-- `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`collapse.svg`（`chevrons-down-up`）為 Lucide 圖示（ISC；兩個 chevron 衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
+- `my-files` 的 `chevron-down.svg`、`chevron-right.svg`、`collapse.svg`（`chevrons-down-up`）為 Lucide 圖示（ISC；兩個 chevron 衍生自 Feather，MIT），`ado` 的兩個圖示為 Lucide 風格，`mail-tracking/mail.svg` 為 Lucide 的 `mail`；授權全文見 [`licenses/THIRD-PARTY-NOTICES.md`](licenses/THIRD-PARTY-NOTICES.md)。
 - `my-files/icons/` 為 [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) 5.40.0 的部分圖示（MIT，授權在 `icons/LICENSE`）；`my-files/icons.js` 改寫自 [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) 的 file-explorer（Apache License 2.0）。
 - 其餘內容為本 repo 作者自行撰寫，目前未附授權條款（公開 repo 未附授權即保留所有權利）。

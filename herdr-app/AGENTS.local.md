@@ -152,3 +152,21 @@
 - Running match: a Claude agent whose cleaned terminal title equals the session title. Click focuses
   that pane, else `tab.new {folder: session cwd, argv: ["claude","--resume",id]}`.
 - Refresh: every 15 s while the window is visible, on focus moving to another terminal, and the ↻ button.
+
+## Mail Tracking panel (2026-12-14)
+
+- `mods/mail-tracking` (own mod) shows a tracking folder written by the MailHandle repository's
+  `mail-trace` skill: `index.json` (cards), `items/<id>.json` (detail, events), `bodies/<id>/*.md`
+  (mail text with a `---` front matter). Read only; the format's rules live in that repository's
+  `Tracking/check.py`.
+- The folder is the layout prop: `my-layout` `panel-body` child `mail-tracking`,
+  `{ "folder": "C:/Works/MailHandle/Tracking" }`. No prop: the panel says so.
+- `my-tabs` has the Mail button (`mods/mail-tracking/mail.svg`, Lucide `mail`) and `mail-tracking`
+  in `enabled`. When Herdr updates `tabs`, re-apply it with the Work Items / PRs lines.
+- Files: `model.js` pure rules (tested in `tests/mail-tracking-model.test.mjs`): `inside()` refuses
+  an event `body` that is absolute or contains `..`; `sortItems` order is active, waiting me / them /
+  none, priority, nearest due, newest event; closed by `closed.on` newest first. `ui.js` frame and
+  chips, `main.js` the three views (list → detail → mail text via `TextView.markdown`).
+- Refresh: `watchFolder(folder)` loop (any batch re-reads the index and the open detail / body),
+  a 60 s timer as fallback, and the title row's ↻ in every view.
+- Filters (`waiting`, `includeClosed`) are kept in the mod's `localStorage` as `mail-tracking.filters`.
